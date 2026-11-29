@@ -1,9 +1,12 @@
 name: Deploy WIFI to Cloudflare Workers
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Type DEPLOY to approve this production deployment"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,7 +17,9 @@ concurrency:
 
 jobs:
   test-and-deploy:
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    environment: production
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.WIFI_BUILD_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: "03295d1fe8b8e4fef8ce9c2cb32a2534"
@@ -30,6 +35,15 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run tests
         run: npm test
+      - name: Require explicit production approval
+        env:
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+        shell: bash
+        run: |
+          if [ "$CONFIRM_PRODUCTION" != "DEPLOY" ]; then
+            echo "::error::Type DEPLOY in the workflow input to authorize production deployment."
+            exit 1
+          fi
       - name: Verify Cloudflare credentials are configured
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
@@ -49,13 +63,11 @@ jobs:
               echo "Deployment succeeded on attempt ${attempt}."
               exit 0
             fi
-
             if [ "$attempt" -lt 3 ]; then
               delay=$((attempt * 15))
               echo "Deployment failed. Retrying in ${delay} seconds..."
               sleep "$delay"
             fi
           done
-
           echo "::error::Deployment failed after 3 attempts."
           exit 1
