@@ -1,0 +1,28 @@
+name: Deployment approval policy check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - feat/center-dispatch-ready
+
+permissions:
+  contents: read
+
+jobs:
+  verify-production-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify manual approval gate
+        shell: bash
+        run: |
+          DEPLOY_FILE=.github/workflows/deploy.yml
+          grep -q '^  workflow_dispatch:' "$DEPLOY_FILE"
+          ! grep -q '^  push:' "$DEPLOY_FILE"
+          grep -q 'confirm_production:' "$DEPLOY_FILE"
+          grep -q 'environment: production' "$DEPLOY_FILE"
+          grep -q 'CONFIRM_PRODUCTION' "$DEPLOY_FILE"
+
