@@ -68,6 +68,6 @@ test("reporting is non-blocking when Center is unavailable and does not log the 
 test("registration and login reports are wired to successful auth flows", async () => {
   const source = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
   assert.ok(source.includes('mode === "signin" ? "login" : "register"'), "auth mode must choose login vs registration");
-  assert.ok(source.includes('if (mode === "signin") void reportEamActivity("register"'), "login may retry the authoritative recent registration event idempotently");
+  assert.ok(!source.includes('if (mode === "signin") void reportEamActivity("register"'), "login must never be reported as a registration");
   
 });
