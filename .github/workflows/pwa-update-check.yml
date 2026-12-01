@@ -23,6 +23,17 @@ jobs:
           node-version: 22
       - name: Run existing worker tests
         run: npm test
+      - name: Verify local Supabase project matches the active Worker project
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker_ref="$(sed -nE 's/^[[:space:]]*SUPABASE_URL[[:space:]]*=[[:space:]]*"https:\/\/([^.]+)\.supabase\.co"$/\1/p' wrangler.toml)"
+          local_ref="$(sed -nE 's/^SUPABASE_URL=https:\/\/([^.]+)\.supabase\.co$/\1/p' .dev.vars.example)"
+          test -n "$worker_ref" && test -n "$local_ref"
+          test "$worker_ref" = "$local_ref" || {
+            echo "::error::Local Supabase project ($local_ref) differs from the active Worker project ($worker_ref)."
+            exit 1
+          }
       - name: Check update flow
         env:
           SW_FILE: "public/sw.js"
