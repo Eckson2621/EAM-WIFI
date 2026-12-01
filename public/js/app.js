@@ -1406,7 +1406,6 @@ $("auth-form").addEventListener("submit", async (event) => {
     }
     saveSession(result);
     void reportEamActivity(mode === "signin" ? "login" : "register", result.access_token);
-    if (mode === "signin") void reportEamActivity("register", result.access_token);
     await loadWorkspace();
   } catch (error) {
     showMessage(error.message);
