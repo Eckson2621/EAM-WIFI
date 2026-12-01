@@ -1,8 +1,12 @@
 name: Deploy WIFI to Cloudflare Workers
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Type DEPLOY to approve this production deployment"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -13,7 +17,9 @@ concurrency:
 
 jobs:
   test-and-deploy:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' }}
     runs-on: ubuntu-latest
+    environment: production
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.WIFI_BUILD_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: "03295d1fe8b8e4fef8ce9c2cb32a2534"
@@ -30,31 +36,11 @@ jobs:
       - name: Run tests
         run: npm test
       - name: Verify Cloudflare credentials are configured
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::GitHub Actions secret WIFI_BUILD_TOKEN is missing."
-            exit 1
-          fi
-          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::CLOUDFLARE_ACCOUNT_ID is missing."
-            exit 1
-          fi
-      - name: Deploy wifi Worker and static assets (retry on failure)
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            echo "Deployment attempt ${attempt}/3"
-            if npx wrangler deploy --name wifi; then
-              echo "Deployment succeeded on attempt ${attempt}."
-              exit 0
-            fi
-
-            if [ "$attempt" -lt 3 ]; then
-              delay=$((attempt * 15))
-              echo "Deployment failed. Retrying in ${delay} seconds..."
-              sleep "$delay"
-            fi
-          done
-
-          echo "::error::Deployment failed after 3 attempts."
-          exit 1
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::GitHub Actions secret WIFI_BUILD_TOKEN is missing."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is missing."; exit 1; }
+      - name: Validate Worker configuration
+        run: npx --yes wrangler@4 deploy --dry-run --name wifi
+      - name: Deploy wifi Worker and static assets
+        run: npx --yes wrangler@4 deploy --name wifi

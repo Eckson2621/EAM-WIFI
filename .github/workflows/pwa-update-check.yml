@@ -23,6 +23,17 @@ jobs:
           node-version: 22
       - name: Run existing worker tests
         run: npm test
+      - name: Verify local Supabase project matches the active Worker project
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker_ref="$(sed -nE 's/^[[:space:]]*SUPABASE_URL[[:space:]]*=[[:space:]]*"https:\/\/([^.]+)\.supabase\.co"$/\1/p' wrangler.toml)"
+          local_ref="$(sed -nE 's/^SUPABASE_URL=https:\/\/([^.]+)\.supabase\.co$/\1/p' .dev.vars.example)"
+          test -n "$worker_ref" && test -n "$local_ref"
+          test "$worker_ref" = "$local_ref" || {
+            echo "::error::Local Supabase project ($local_ref) differs from the active Worker project ($worker_ref)."
+            exit 1
+          }
       - name: Check update flow
         env:
           SW_FILE: "public/sw.js"
@@ -50,3 +61,15 @@ jobs:
             echo "Automatic foreground reload is not allowed."
             exit 1
           fi
+
+      - name: Verify production deployment requires manual approval
+        shell: bash
+        run: |
+          DEPLOY_FILE=.github/workflows/deploy.yml
+          grep -q '^  workflow_dispatch:' "$DEPLOY_FILE"
+          ! grep -q '^  push:' "$DEPLOY_FILE"
+          grep -q 'confirm_production:' "$DEPLOY_FILE"
+          grep -q "inputs.confirm_production == 'DEPLOY'" "$DEPLOY_FILE"
+          grep -q 'environment: production' "$DEPLOY_FILE"
+          grep -q 'wrangler@4 deploy --dry-run --name wifi' "$DEPLOY_FILE"
+          grep -q 'wrangler@4 deploy --name wifi' "$DEPLOY_FILE"
