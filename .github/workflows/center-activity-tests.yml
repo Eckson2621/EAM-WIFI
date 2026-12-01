@@ -1,0 +1,22 @@
+name: Center activity integration tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - feature/center-activity-20261129
+
+permissions:
+  contents: read
+
+jobs:
+  activity-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Center activity integration
+        run: node --test scripts/center-activity.test.mjs
