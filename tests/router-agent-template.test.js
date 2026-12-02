@@ -28,6 +28,9 @@ test("failed voucher provisioning attempts clean up only session-owned hotspot o
   const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
   assert.match(script, /:local cleanupUsername ""/);
   assert.match(script, /:local cleanupProfileName ""/);
+  assert.match(script, /:local cleanupProfileCreated false/);
+  assert.match(script, /:set cleanupProfileCreated true/);
+  assert.match(script, /if \(\$cleanupProfileCreated = true && \[:len \$cleanupProfileName\] > 0\)/);
   assert.match(script, /\/ip hotspot user get \$cleanupUserId comment\] = \("EAM-WIFI:" \. \$sessionId\)/);
   assert.match(script, /\/ip hotspot active remove \[find where user=\$cleanupUsername\]/);
   assert.match(script, /\/ip hotspot user remove \$cleanupUserId/);
