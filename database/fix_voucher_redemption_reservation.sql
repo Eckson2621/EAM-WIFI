@@ -1,0 +1,306 @@
+-- Make voucher redemption transactional with the router's actual acknowledgement.
+-- Apply after router_trial_7500_billing.sql and enforce_per_router_vouchers.sql.
+-- A voucher is reserved while a router event is pending, and becomes redeemed
+-- only after MikroTik confirms that the Hotspot user exists.
+
+CREATE TABLE IF NOT EXISTS public.voucher_redemption_reservations (
+  voucher_id uuid PRIMARY KEY REFERENCES public.vouchers(id) ON DELETE RESTRICT,
+  session_id uuid NOT NULL REFERENCES public.access_sessions(id) ON DELETE RESTRICT,
+  state text NOT NULL CHECK (state IN ('pending', 'activated', 'retryable', 'manual_review')),
+  cleanup_confirmed boolean NOT NULL DEFAULT false,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS voucher_redemption_reservations_session_idx
+  ON public.voucher_redemption_reservations(session_id);
+
+ALTER TABLE public.voucher_redemption_reservations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.voucher_redemption_reservations FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.voucher_redemption_reservations FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher(p_slug text, p_code text, p_mac_address text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_org public.organizations%rowtype;
+  v_voucher public.vouchers%rowtype;
+  v_package public.wifi_packages%rowtype;
+  v_customer_id uuid;
+  v_session_id uuid;
+  v_device_id uuid;
+  v_site_id uuid;
+  v_username text;
+  v_attempts integer;
+  v_mac macaddr;
+  v_expires_at timestamptz;
+  v_reservation_state text;
+BEGIN
+  IF coalesce(p_slug, '') !~ '^[a-z0-9-]{3,80}$' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Wi-Fi site not found.');
+  END IF;
+  IF coalesce(p_code, '') !~ '^EW[A-F0-9]{16,24}$' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Voucher code is not valid.');
+  END IF;
+  IF coalesce(p_mac_address, '') !~* '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Router client MAC address is required.');
+  END IF;
+
+  v_mac := lower(p_mac_address)::macaddr;
+  INSERT INTO public.voucher_redemption_limits(mac_address, attempts, window_started_at)
+  VALUES (v_mac, 1, now())
+  ON CONFLICT (mac_address) DO UPDATE SET
+    attempts = CASE
+      WHEN public.voucher_redemption_limits.window_started_at < now() - interval '10 minutes' THEN 1
+      ELSE public.voucher_redemption_limits.attempts + 1
+    END,
+    window_started_at = CASE
+      WHEN public.voucher_redemption_limits.window_started_at < now() - interval '10 minutes' THEN now()
+      ELSE public.voucher_redemption_limits.window_started_at
+    END,
+    updated_at = now()
+  RETURNING attempts INTO v_attempts;
+  IF v_attempts > 5 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Too many attempts. Wait 10 minutes and try again.');
+  END IF;
+
+  SELECT o.* INTO v_org
+  FROM public.hotspot_sites hs
+  JOIN public.organizations o ON o.id = hs.organization_id
+  WHERE hs.slug = p_slug AND hs.status = 'active' AND o.status = 'active'
+  FOR SHARE OF o;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'This Wi-Fi service is temporarily unavailable.');
+  END IF;
+
+  SELECT hs.id INTO v_site_id
+  FROM public.hotspot_sites hs
+  WHERE hs.organization_id = v_org.id AND hs.slug = p_slug AND hs.status = 'active';
+  IF v_site_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Wi-Fi site not found.');
+  END IF;
+
+  SELECT * INTO v_voucher
+  FROM public.vouchers v
+  WHERE v.organization_id = v_org.id AND v.code_hash = md5(upper(p_code))
+  FOR UPDATE;
+  IF NOT FOUND OR v_voucher.status <> 'unused'
+     OR (v_voucher.expires_at IS NOT NULL AND v_voucher.expires_at <= now()) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Voucher is invalid, expired, or already used.');
+  END IF;
+  IF v_voucher.device_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'This voucher is not assigned to a router. Contact the Wi-Fi business.');
+  END IF;
+
+  SELECT d.id INTO v_device_id
+  FROM public.network_devices d
+  WHERE d.id = v_voucher.device_id
+    AND d.organization_id = v_org.id
+    AND d.site_id = v_site_id
+    AND d.vendor = 'mikrotik'
+    AND d.connection_status = 'online'
+    AND d.last_seen_at > now() - interval '2 minutes'
+    AND private.router_subscription_is_active(d.id);
+  IF v_device_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'The router assigned to this voucher is offline or its trial/subscription has expired.');
+  END IF;
+
+  SELECT r.state INTO v_reservation_state
+  FROM public.voucher_redemption_reservations r
+  WHERE r.voucher_id = v_voucher.id
+  FOR UPDATE;
+  IF v_reservation_state IN ('pending', 'activated', 'manual_review') THEN
+    RETURN jsonb_build_object('ok', false, 'error',
+      CASE v_reservation_state
+        WHEN 'pending' THEN 'This voucher is already being activated. Wait a moment and reconnect.'
+        WHEN 'activated' THEN 'Voucher has already been used.'
+        ELSE 'This voucher needs administrator review before it can be used again.'
+      END);
+  END IF;
+
+  SELECT * INTO v_package
+  FROM public.wifi_packages p
+  WHERE p.id = v_voucher.package_id AND p.organization_id = v_org.id AND p.is_active = true;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'This voucher package is no longer available.');
+  END IF;
+
+  INSERT INTO public.wifi_customers(organization_id, mac_address, status)
+  VALUES (v_org.id, v_mac, 'active')
+  ON CONFLICT (organization_id, mac_address) WHERE mac_address IS NOT NULL
+  DO UPDATE SET status = 'active', updated_at = now()
+  RETURNING id INTO v_customer_id;
+
+  v_username := 'EW' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16));
+  v_expires_at := CASE
+    WHEN v_package.session_mode = 'wall_clock' THEN now() + make_interval(secs => v_package.duration_seconds)
+    WHEN v_package.validity_seconds IS NOT NULL THEN now() + make_interval(secs => v_package.validity_seconds)
+    ELSE NULL
+  END;
+
+  INSERT INTO public.access_sessions(
+    organization_id, customer_id, package_id, device_id, username,
+    session_status, remaining_seconds, expires_at, mac_address
+  )
+  VALUES (
+    v_org.id, v_customer_id, v_package.id, v_device_id, v_username,
+    'queued', v_package.duration_seconds, v_expires_at, v_mac
+  )
+  RETURNING id INTO v_session_id;
+
+  IF v_reservation_state = 'retryable' THEN
+    UPDATE public.voucher_redemption_reservations
+    SET session_id = v_session_id, state = 'pending', cleanup_confirmed = false,
+        last_error = NULL, updated_at = now()
+    WHERE voucher_id = v_voucher.id AND state = 'retryable';
+  ELSE
+    INSERT INTO public.voucher_redemption_reservations(voucher_id, session_id, state)
+    VALUES (v_voucher.id, v_session_id, 'pending');
+  END IF;
+
+  INSERT INTO public.router_events(organization_id, device_id, session_id, event_type, event_payload)
+  VALUES (
+    v_org.id, v_device_id, v_session_id, 'voucher_redemption_requested',
+    jsonb_build_object(
+      'voucher_id', v_voucher.id,
+      'username', v_username,
+      'password', v_username,
+      'mac_address', v_mac::text,
+      'duration_seconds', v_package.duration_seconds,
+      'validity_seconds', v_package.validity_seconds,
+      'valid_until', v_expires_at,
+      'session_mode', v_package.session_mode,
+      'data_limit_bytes', v_package.data_limit_bytes,
+      'speed_down_kbps', v_package.speed_down_kbps,
+      'speed_up_kbps', v_package.speed_up_kbps,
+      'max_devices', v_package.max_devices,
+      'package_name', v_package.name
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true, 'session_id', v_session_id, 'status', 'queued',
+    'username', v_username, 'password', v_username, 'valid_until', v_expires_at,
+    'message', 'Voucher accepted. Connecting you to the Wi-Fi network now.'
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.complete_router_event(
+  p_token_hash text,
+  p_event_id uuid,
+  p_success boolean,
+  p_result_payload jsonb DEFAULT '{}'::jsonb,
+  p_error text DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_device_id uuid;
+  v_attempts integer;
+  v_type text;
+  v_session uuid;
+  v_payload jsonb;
+  v_active boolean;
+  v_voucher_id uuid;
+  v_customer_id uuid;
+  v_reservation_state text;
+  v_cleanup_confirmed boolean;
+BEGIN
+  SELECT c.device_id INTO v_device_id
+  FROM private.router_device_credentials c
+  WHERE c.token_hash = p_token_hash AND c.revoked_at IS NULL AND c.expires_at > now()
+  ORDER BY c.created_at DESC LIMIT 1;
+  IF v_device_id IS NULL THEN
+    RAISE EXCEPTION 'Router credential is invalid or expired' USING errcode = '28000';
+  END IF;
+  PERFORM private.authenticate_router_device(p_token_hash);
+  v_active := private.router_subscription_is_active(v_device_id);
+
+  SELECT e.attempt_count, e.event_type, e.session_id, e.event_payload
+  INTO v_attempts, v_type, v_session, v_payload
+  FROM public.router_events e
+  WHERE e.id = p_event_id AND e.device_id = v_device_id AND e.processing_status = 'processing'
+    AND (v_active OR e.event_type = 'session_expiry_requested')
+  FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+
+  IF v_type = 'voucher_redemption_requested' AND v_session IS NOT NULL THEN
+    v_voucher_id := nullif(v_payload->>'voucher_id', '')::uuid;
+    IF v_voucher_id IS NULL THEN
+      RAISE EXCEPTION 'Voucher event is missing its reservation identity';
+    END IF;
+    SELECT r.state INTO v_reservation_state
+    FROM public.voucher_redemption_reservations r
+    WHERE r.voucher_id = v_voucher_id AND r.session_id = v_session
+    FOR UPDATE;
+    IF NOT FOUND OR v_reservation_state <> 'pending' THEN
+      RAISE EXCEPTION 'Voucher reservation does not match the active router event';
+    END IF;
+  END IF;
+
+  IF p_success AND v_type = 'voucher_redemption_requested' THEN
+    SELECT s.customer_id INTO v_customer_id
+    FROM public.access_sessions s
+    WHERE s.id = v_session AND s.device_id = v_device_id AND s.session_status = 'queued'
+    FOR UPDATE;
+    IF v_customer_id IS NULL THEN
+      RAISE EXCEPTION 'Queued voucher session was not found';
+    END IF;
+    UPDATE public.vouchers
+    SET status = 'redeemed', redeemed_by_customer_id = v_customer_id, redeemed_at = now()
+    WHERE id = v_voucher_id AND status = 'unused';
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Voucher is no longer available for activation';
+    END IF;
+    UPDATE public.voucher_redemption_reservations
+    SET state = 'activated', cleanup_confirmed = true, updated_at = now()
+    WHERE voucher_id = v_voucher_id AND session_id = v_session AND state = 'pending';
+    UPDATE public.access_sessions
+    SET session_status = 'active', connected_at = coalesce(connected_at, now()),
+        last_accounted_at = now(), updated_at = now()
+    WHERE id = v_session AND device_id = v_device_id AND session_status = 'queued';
+  ELSIF p_success AND v_session IS NOT NULL AND v_type = 'session_expiry_requested' THEN
+    UPDATE public.access_sessions
+    SET session_status = 'blocked', remaining_seconds = 0,
+        disconnected_at = coalesce(disconnected_at, now()), updated_at = now()
+    WHERE id = v_session AND device_id = v_device_id
+      AND session_status IN ('queued', 'active', 'paused');
+  ELSIF NOT p_success AND v_session IS NOT NULL AND v_attempts >= 5 THEN
+    UPDATE public.access_sessions
+    SET session_status = 'blocked', disconnected_at = now(), updated_at = now()
+    WHERE id = v_session AND device_id = v_device_id AND session_status = 'queued';
+
+    IF v_type = 'voucher_redemption_requested' THEN
+      v_cleanup_confirmed := coalesce((p_result_payload->>'cleanup_succeeded')::boolean, false);
+      UPDATE public.voucher_redemption_reservations
+      SET state = CASE WHEN v_cleanup_confirmed THEN 'retryable' ELSE 'manual_review' END,
+          cleanup_confirmed = v_cleanup_confirmed,
+          last_error = left(coalesce(p_error, 'Router failed to apply event'), 1000),
+          updated_at = now()
+      WHERE voucher_id = v_voucher_id AND session_id = v_session AND state = 'pending';
+    END IF;
+  END IF;
+
+  UPDATE public.router_events
+  SET processing_status = CASE
+        WHEN p_success THEN 'processed'
+        WHEN v_attempts >= 5 THEN 'failed'
+        ELSE 'pending'
+      END,
+      processed_at = CASE WHEN p_success OR v_attempts >= 5 THEN now() ELSE NULL END,
+      claimed_at = NULL,
+      last_error = CASE WHEN p_success THEN NULL ELSE left(coalesce(p_error, 'Router failed to apply event'), 1000) END,
+      result_payload = coalesce(p_result_payload, '{}'::jsonb)
+  WHERE id = p_event_id AND device_id = v_device_id AND processing_status = 'processing';
+
+  RETURN FOUND;
+END;
+$function$;
