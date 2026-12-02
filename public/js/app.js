@@ -21,7 +21,11 @@ const EAM_ACTIVITY_ENDPOINT="https://pzgnnjwmwylkmikcxwmf.supabase.co/functions/
 const EAM_ACTIVITY_KEY="sb_publishable_1jZy2d-qVJOiCZvHoB6-ow_AytoxBA2";
 async function reportEamActivity(eventType,accessToken){
  if(!accessToken)return;
- try{await fetch(EAM_ACTIVITY_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","apikey":EAM_ACTIVITY_KEY,"Authorization":"Bearer "+accessToken},body:JSON.stringify({action:"system_activity_ingest",app_name:"EAM WIFI",event_type:eventType})});}catch(error){console.warn("EAM Center activity report failed",error);}
+ try{
+  const response=await fetch(EAM_ACTIVITY_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","apikey":EAM_ACTIVITY_KEY,"Authorization":"Bearer "+accessToken},body:JSON.stringify({action:"system_activity_ingest",app_name:"EAM WIFI",event_type:eventType})});
+  // A stale registration retry is expected for accounts created before the 48-hour reporting window.
+  if(!response.ok&&response.status!==409)console.warn("EAM Center activity report rejected (HTTP "+response.status+").");
+ }catch(error){console.warn("EAM Center activity report unavailable:",error?.message||"request failed");}
 }
 
 let session = null;
@@ -1406,6 +1410,7 @@ $("auth-form").addEventListener("submit", async (event) => {
     }
     saveSession(result);
     void reportEamActivity(mode === "signin" ? "login" : "register", result.access_token);
+    if (mode === "signin") void reportEamActivity("register", result.access_token);
     await loadWorkspace();
   } catch (error) {
     showMessage(error.message);
