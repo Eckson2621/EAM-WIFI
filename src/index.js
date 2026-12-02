@@ -41,7 +41,7 @@ async function reportCenterActivity(eventType, accessToken) {
   }
 }
 
-async function proxyAuth(request, env, path, activityType = null) {
+async function proxyAuth(request, env, path, activityType = null, ctx = null) {
   const body = request.method === "POST" ? await request.text() : undefined;
   const upstream = await supabaseFetch(env, path, { method: request.method, body });
   const responseText = await upstream.text();
@@ -50,14 +50,20 @@ async function proxyAuth(request, env, path, activityType = null) {
       const authData = JSON.parse(responseText);
       const accessToken = authData.access_token;
       if (accessToken) {
-        if (activityType === "signup") {
-          void reportCenterActivity("register", accessToken);
-        } else {
-          void reportCenterActivity("login", accessToken);
+        const activityTasks = activityType === "signup"
+          ? [reportCenterActivity("register", accessToken)]
+          : [reportCenterActivity("login", accessToken)];
+        if (activityType !== "signup") {
           const createdAt = Date.parse(authData.user?.created_at || "");
           if (Number.isFinite(createdAt) && Date.now() - createdAt <= 48 * 60 * 60 * 1000) {
-            void reportCenterActivity("register", accessToken);
+            activityTasks.push(reportCenterActivity("register", accessToken));
           }
+        }
+        // Keep background activity delivery alive after the auth response is returned.
+        if (ctx?.waitUntil) {
+          for (const task of activityTasks) ctx.waitUntil(task);
+        } else {
+          await Promise.all(activityTasks);
         }
       }
     } catch (error) {
@@ -100,7 +106,7 @@ async function proxyAuthenticatedAuth(request, env, path, bodyOverride) {
   });
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx = null) {
   const url = new URL(request.url);
   const path = url.pathname;
 
@@ -176,9 +182,9 @@ async function handleApi(request, env) {
     } catch {
       return json({ error: "Password security check is temporarily unavailable. Please try again shortly." }, 503);
     }
-    return proxyAuth(request, env, "/auth/v1/signup", "signup");
+    return proxyAuth(request, env, "/auth/v1/signup", "signup", ctx);
   }
-  if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password", "login");
+  if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password", "login", ctx);
   if (path === "/api/auth/logout" && request.method === "POST") {
     const token = getToken(request);
     if (!token) return json({ error: "Authentication required." }, 401);
@@ -829,7 +835,7 @@ async function handleApi(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
       if (url.pathname === "/portal") {
@@ -839,7 +845,7 @@ export default {
       }
       if (url.pathname.startsWith("/api/")) {
         if (!["GET", "POST", "PATCH", "DELETE"].includes(request.method)) return json({ error: "Method not allowed." }, 405);
-        return await handleApi(request, env);
+        return await handleApi(request, env, ctx);
       }
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response("EAM-WIFI assets are not configured.", { status: 503 });
