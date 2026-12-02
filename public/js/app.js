@@ -978,6 +978,40 @@ async function loadPlatformAccounts() {
       card.append(info,approve,message); host.append(card);
     });
   } catch(error) { host.textContent=error.message; }
+  await loadPlatformUsers();
+}
+async function loadPlatformUsers() {
+  const host = $("platform-users");
+  if (!host) return;
+  host.textContent = "Loading registered users…";
+  try {
+    const users = await api("/api/platform/admin/users");
+    host.replaceChildren();
+    const count = document.createElement("p");
+    count.className = "muted small";
+    count.textContent = `${users.length} registered account(s), including users who have not registered a business or connected a router.`;
+    host.append(count);
+    if (!users.length) {
+      const empty = document.createElement("p"); empty.className = "muted"; empty.textContent = "No user accounts registered yet."; host.append(empty); return;
+    }
+    users.forEach((user) => {
+      const card = document.createElement("article"); card.className = "item";
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = user.display_name || user.email || "Unnamed account";
+      const meta = document.createElement("small");
+      const created = user.created_at ? new Date(user.created_at).toLocaleString() : "Unknown";
+      const lastSeen = user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : "Not signed in yet";
+      const businesses = Number(user.business_count || 0);
+      meta.textContent = `${user.email || "No email"} · Registered: ${created} · Last sign-in: ${lastSeen} · Businesses: ${businesses}`;
+      const state = document.createElement("small"); state.className = "muted";
+      state.textContent = businesses ? (Array.isArray(user.business_names) ? user.business_names.map((b) => `${b.name} (${b.status})`).join(", ") : "Business registered") : "Account only — no business or router registered yet";
+      info.append(name, meta, state);
+      card.append(info); host.append(card);
+    });
+  } catch (error) {
+    host.textContent = "Could not load registered users: " + error.message;
+  }
 }
 async function loadPlatformRouters() {
   const host = $("platform-routers");
