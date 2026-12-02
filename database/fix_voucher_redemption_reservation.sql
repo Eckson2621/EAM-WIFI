@@ -350,15 +350,17 @@ BEGIN
 
   IF v_type = 'voucher_redemption_requested' AND v_session IS NOT NULL THEN
     v_voucher_id := nullif(v_payload->>'voucher_id', '')::uuid;
-    IF v_voucher_id IS NULL THEN
-      RAISE EXCEPTION 'Voucher event is missing its reservation identity';
-    END IF;
-    SELECT r.state INTO v_reservation_state
-    FROM public.voucher_redemption_reservations r
-    WHERE r.voucher_id = v_voucher_id AND r.session_id = v_session
-    FOR UPDATE;
-    IF NOT FOUND OR v_reservation_state <> 'pending' THEN
-      RAISE EXCEPTION 'Voucher reservation does not match the active router event';
+    -- Events created before this migration have no voucher_id. They were
+    -- already consumed by the legacy flow, so finish their session without
+    -- trying to create or alter a reservation retroactively.
+    IF v_voucher_id IS NOT NULL THEN
+      SELECT r.state INTO v_reservation_state
+      FROM public.voucher_redemption_reservations r
+      WHERE r.voucher_id = v_voucher_id AND r.session_id = v_session
+      FOR UPDATE;
+      IF NOT FOUND OR v_reservation_state <> 'pending' THEN
+        RAISE EXCEPTION 'Voucher reservation does not match the active router event';
+      END IF;
     END IF;
   END IF;
 
@@ -370,15 +372,17 @@ BEGIN
     IF v_customer_id IS NULL THEN
       RAISE EXCEPTION 'Queued voucher session was not found';
     END IF;
-    UPDATE public.vouchers
-    SET status = 'redeemed', redeemed_by_customer_id = v_customer_id, redeemed_at = now()
-    WHERE id = v_voucher_id AND status = 'unused';
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'Voucher is no longer available for activation';
+    IF v_voucher_id IS NOT NULL THEN
+      UPDATE public.vouchers
+      SET status = 'redeemed', redeemed_by_customer_id = v_customer_id, redeemed_at = now()
+      WHERE id = v_voucher_id AND status = 'unused';
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voucher is no longer available for activation';
+      END IF;
+      UPDATE public.voucher_redemption_reservations
+      SET state = 'activated', cleanup_confirmed = true, updated_at = now()
+      WHERE voucher_id = v_voucher_id AND session_id = v_session AND state = 'pending';
     END IF;
-    UPDATE public.voucher_redemption_reservations
-    SET state = 'activated', cleanup_confirmed = true, updated_at = now()
-    WHERE voucher_id = v_voucher_id AND session_id = v_session AND state = 'pending';
     UPDATE public.access_sessions
     SET session_status = 'active', connected_at = coalesce(connected_at, now()),
         last_accounted_at = now(), updated_at = now()
@@ -394,7 +398,7 @@ BEGIN
     SET session_status = 'blocked', disconnected_at = now(), updated_at = now()
     WHERE id = v_session AND device_id = v_device_id AND session_status = 'queued';
 
-    IF v_type = 'voucher_redemption_requested' THEN
+    IF v_type = 'voucher_redemption_requested' AND v_voucher_id IS NOT NULL THEN
       v_cleanup_confirmed := coalesce((p_result_payload->>'cleanup_succeeded')::boolean, false);
       UPDATE public.voucher_redemption_reservations
       SET state = CASE WHEN v_cleanup_confirmed THEN 'retryable' ELSE 'manual_review' END,
