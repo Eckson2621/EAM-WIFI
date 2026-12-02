@@ -42,6 +42,7 @@ The full RouterOS 7.13+ agent:
 - Applies the configured connected-time, data, speed and shared-device limits where supplied by the package.
 - Removes the Hotspot active session, user and per-session profile for session-expiry events.
 - Acknowledges each event and logs failures for diagnosis.
+- On provisioning failure, removes only Hotspot users owned by that session and reports whether cleanup succeeded. A voucher is retryable only after confirmed cleanup; uncertain cleanup requires administrator review.
 - Requires no inbound RouterOS API or Winbox port.
 
 The MikroTik must already have WAN internet, DNS, DHCP, a HotSpot server, firewall/NAT and the customer-facing Wi-Fi/bridge configured. The agent does not configure those network foundations. Follow `docs/router-connection.md` and `docs/hardware-deployment.md` for captive portal, walled garden and FastTrack requirements.
@@ -57,7 +58,7 @@ The MikroTik must already have WAN internet, DNS, DHCP, a HotSpot server, firewa
 
 ## Billing and access enforcement
 
-Each router receives its own five-minute trial from its first successful heartbeat. After the trial, that router requires its own approved TSh 7,500 monthly subscription. A subscription for one router does not activate another router. Voucher redemption is checked against the assigned business, site, router and router subscription state. Expiry cleanup is queued for the RouterOS agent; actual disconnection on hardware remains subject to physical acceptance testing.
+Each router receives its own five-minute trial from its first successful heartbeat. After the trial, that router requires its own approved TSh 7,500 monthly subscription. A subscription for one router does not activate another router. Voucher reservation is checked against the assigned business, site, router and its active five-minute trial or paid subscription. The voucher is marked redeemed only after the router confirms the Hotspot user was created. Failed activation is retryable only after the agent confirms cleanup; otherwise it is held for administrator review. Expiry cleanup is queued for the RouterOS agent; actual disconnection on hardware remains subject to physical acceptance testing.
 
 ## Important limitations
 
