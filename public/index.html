@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b33">
   <title>EAM-WIFI | Hotspot Management</title>
   <link rel="stylesheet" href="/css/style.css?v=20261125-01">
-  <script src="/js/app.js?v=20261125-01" defer></script>
+  <script src="/js/app.js?v=20261202-01" defer></script>
   <script src="/js/language.js?v=20261125-02" defer></script>
   <script src="/js/chat.js?v=20261125-02" defer></script>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -185,7 +185,7 @@
         <p id="admin-notification-status" class="muted small" role="status">Notifications have not been enabled.</p>
       </section>
       <section class="panel admin-inbox" aria-label="All registered users">
-        <div class="dashboard-head"><div><p class="eyebrow">ALL ACCOUNTS</p><h3>All registered users · Watumiaji wote waliosajiliwa</h3></div><button class="secondary" type="button" onclick="loadPlatformUsers()">Refresh users</button></div>
+        <div class="dashboard-head"><div><p class="eyebrow">ALL ACCOUNTS</p><h3>All registered users · Watumiaji wote waliosajiliwa</h3></div><button id="platform-users-refresh" class="secondary" type="button">Refresh users</button></div>
         <p class="muted small">This list includes every account created with email, even if the person has not registered a business or connected a router. It does not automatically approve or grant business access.</p>
         <div id="platform-users" class="stack"><p class="muted">Loading registered users…</p></div>
       </section>
