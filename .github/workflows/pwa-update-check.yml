@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/manual-user-approved-updates-20261127
+      - preview/wifi-airtel-payment-contact-20261202
   pull_request:
     branches:
       - main
