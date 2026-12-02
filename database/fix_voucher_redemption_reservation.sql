@@ -118,6 +118,7 @@ BEGIN
     SELECT e.id
     FROM public.router_events e
     WHERE e.device_id = v_device_id
+      AND (v_subscription_active OR e.event_type = 'session_expiry_requested')
       AND (e.processing_status = 'pending'
         OR (e.processing_status = 'processing' AND e.claimed_at < now() - interval '2 minutes'))
       AND e.attempt_count < 5
