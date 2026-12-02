@@ -407,3 +407,45 @@ test("router integration validation checks config without echoing credentials or
   assert.equal(body.saved, false);
   assert.equal(JSON.stringify(body).includes(secret), false);
 });
+
+
+test("login schedules the EAM Center activity report with the Worker execution context", async () => {
+  const originalFetch = globalThis.fetch;
+  const reports = [];
+  const tasks = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/auth/v1/token?grant_type=password")) {
+      return new Response(JSON.stringify({
+        access_token: "test-access-token",
+        user: { id: "user-1", created_at: "2020-01-01T00:00:00.000Z" }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (target.includes("/functions/v1/feedback-center")) {
+      reports.push(JSON.parse(String(options.body || "{}")));
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    throw new Error("Unexpected upstream request: " + target);
+  };
+  try {
+    const response = await worker.fetch(new Request("https://example.test/api/auth/signin", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.com", password: "not-used-by-stub" })
+    }), {
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test"
+    }, {
+      waitUntil(promise) { tasks.push(promise); }
+    });
+    assert.equal(response.status, 200);
+    assert.equal(tasks.length, 1);
+    await Promise.all(tasks);
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].action, "system_activity_ingest");
+    assert.equal(reports[0].app_name, "EAM WIFI");
+    assert.equal(reports[0].event_type, "login");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
