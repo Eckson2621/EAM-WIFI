@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("voucher is reserved, not redeemed, until the router acknowledges successful activation", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const redeem = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher"), sql.indexOf("CREATE OR REPLACE FUNCTION private.complete_router_event"));
+  const complete = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.complete_router_event"));
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.voucher_redemption_reservations/i);
+  assert.match(redeem, /FOR UPDATE/);
+  assert.match(redeem, /state = 'pending'/);
+  assert.match(redeem, /'voucher_id', v_voucher\.id/);
+  assert.doesNotMatch(redeem, /UPDATE public\.vouchers[\s\S]*?SET status = 'redeemed'/i);
+  assert.match(complete, /SET status = 'redeemed',[\s\S]*?WHERE id = v_voucher_id AND status = 'unused'/i);
+  assert.match(complete, /SET state = 'activated'/i);
+});
+
+test("a failed router activation releases a voucher only after the agent confirms cleanup", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const complete = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.complete_router_event"));
+  assert.match(complete, /cleanup_succeeded/);
+  assert.match(complete, /WHEN v_cleanup_confirmed THEN 'retryable' ELSE 'manual_review'/);
+  assert.match(complete, /attempts integer/ === false ? /attempt_count/ : /attempt_count/);
+  assert.match(complete, /v_attempts >= 5/);
+  assert.match(complete, /state = 'pending'/);
+});
+
+test("redemption uses the assigned MikroTik router and supports its active trial", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const redeem = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher"), sql.indexOf("CREATE OR REPLACE FUNCTION private.complete_router_event"));
+  assert.match(redeem, /d\.id = v_voucher\.device_id/);
+  assert.match(redeem, /private\.router_subscription_is_active\(d\.id\)/);
+  assert.match(redeem, /last_seen_at > now\(\) - interval '2 minutes'/);
+});
