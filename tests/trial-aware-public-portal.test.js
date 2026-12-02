@@ -12,6 +12,6 @@ test("public Wi-Fi portal recognizes an active paid router or an unexpired five-
   assert.match(migration, /LEFT JOIN LATERAL/);
   assert.match(migration, /'router_ready', coalesce\(/);
   assert.match(migration, /'packages', coalesce\(/);
-  assert.doesNotMatch(migration, /WHERE[\s\S]*?d\.connection_status\s*=\s*'online'/i);
+  assert.doesNotMatch(migration, /WHERE[\s\S]*?\bd\.connection_status\s*=\s*'online'/i);
   assert.doesNotMatch(migration, /JOIN public\.router_subscriptions rs[\s\S]*?private\.router_subscription_is_active/i);
 });
