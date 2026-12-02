@@ -466,3 +466,128 @@ begin
  return v_result;
 end $$;
 
+-- Keep manual voucher issuance aligned with the current TSh 7,500/router billing
+-- and the five-minute first-heartbeat trial. The earlier per-router function
+-- checked only paid subscriptions and incorrectly displayed the retired TSh 6,000 fee.
+CREATE OR REPLACE FUNCTION public.issue_paid_wifi_voucher_for_router(
+  p_organization_id uuid,
+  p_device_id uuid,
+  p_package_id uuid,
+  p_amount_paid bigint,
+  p_payment_method text,
+  p_customer_phone text DEFAULT NULL,
+  p_payment_reference text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_package public.wifi_packages%rowtype;
+  v_device public.network_devices%rowtype;
+  v_code text;
+  v_hash text;
+  v_voucher_id uuid;
+  v_sale_id uuid;
+  v_attempt integer;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING errcode = '28000';
+  END IF;
+  IF NOT public.is_org_admin(p_organization_id) THEN
+    RAISE EXCEPTION 'Organization administrator permission required' USING errcode = '42501';
+  END IF;
+  IF p_payment_method NOT IN ('cash', 'mobile_money', 'bank_transfer', 'other') THEN
+    RAISE EXCEPTION 'Unsupported payment method' USING errcode = '22023';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organizations
+    WHERE id = p_organization_id AND status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Business is not active' USING errcode = '23514';
+  END IF;
+
+  SELECT d.* INTO v_device
+  FROM public.network_devices d
+  WHERE d.id = p_device_id AND d.organization_id = p_organization_id
+  FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Router does not belong to this business' USING errcode = '23503';
+  END IF;
+  IF NOT private.router_subscription_is_active(p_device_id) THEN
+    RAISE EXCEPTION 'Router trial or subscription has expired. Subscription is TSh 7,500 per router per month.' USING errcode = '23514';
+  END IF;
+
+  SELECT * INTO v_package
+  FROM public.wifi_packages
+  WHERE id = p_package_id AND organization_id = p_organization_id AND is_active = true
+  FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Active package not found' USING errcode = '22023';
+  END IF;
+  IF p_amount_paid IS DISTINCT FROM v_package.price_tzs THEN
+    RAISE EXCEPTION 'Amount paid must match package price' USING errcode = '23514';
+  END IF;
+  IF p_customer_phone IS NOT NULL AND length(trim(p_customer_phone)) > 30 THEN
+    RAISE EXCEPTION 'Customer phone is too long' USING errcode = '22023';
+  END IF;
+  IF p_payment_reference IS NOT NULL AND length(trim(p_payment_reference)) > 120 THEN
+    RAISE EXCEPTION 'Payment reference is too long' USING errcode = '22023';
+  END IF;
+
+  FOR v_attempt IN 1..10 LOOP
+    v_code := 'EW' || upper(substr(
+      replace(gen_random_uuid()::text, '-', '') ||
+      replace(gen_random_uuid()::text, '-', ''),
+      1, 24
+    ));
+    v_hash := md5(v_code);
+    INSERT INTO public.vouchers(
+      organization_id, device_id, package_id, code_hash, code_hint, status, created_by
+    )
+    VALUES (
+      p_organization_id, p_device_id, p_package_id, v_hash, right(v_code, 4), 'unused', v_user_id
+    )
+    ON CONFLICT (code_hash) DO NOTHING
+    RETURNING id INTO v_voucher_id;
+    IF v_voucher_id IS NOT NULL THEN
+      EXIT;
+    END IF;
+  END LOOP;
+
+  IF v_voucher_id IS NULL THEN
+    RAISE EXCEPTION 'Could not generate unique voucher code';
+  END IF;
+
+  INSERT INTO public.voucher_sales(
+    organization_id, device_id, voucher_id, package_id, customer_phone,
+    amount_paid, payment_method, payment_reference, confirmed_by
+  )
+  VALUES (
+    p_organization_id, p_device_id, v_voucher_id, p_package_id,
+    nullif(trim(p_customer_phone), ''), p_amount_paid, p_payment_method,
+    nullif(trim(p_payment_reference), ''), v_user_id
+  )
+  RETURNING id INTO v_sale_id;
+
+  RETURN jsonb_build_object(
+    'sale_id', v_sale_id,
+    'voucher_id', v_voucher_id,
+    'device_id', p_device_id,
+    'code', v_code,
+    'package_name', v_package.name,
+    'amount_paid', p_amount_paid,
+    'payment_method', p_payment_method,
+    'status', 'unused'
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.issue_paid_wifi_voucher_for_router(
+  uuid, uuid, uuid, bigint, text, text, text
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.issue_paid_wifi_voucher_for_router(
+  uuid, uuid, uuid, bigint, text, text, text
+) TO authenticated;
