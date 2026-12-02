@@ -44,6 +44,7 @@
     :local cleanupUsername ""
     :local cleanupProfileName ""
     :local cleanupProfileCreated false
+    :local cleanupSucceeded false
     :onerror applyErr in={
       :if ($eventType = "voucher_redemption_requested") do={
         :local username ($payload->"username")
@@ -151,6 +152,8 @@
             :if ([/ip hotspot user get $cleanupUserId comment] = ("EAM-WIFI:" . $sessionId)) do={
               /ip hotspot active remove [find where user=$cleanupUsername]
               /ip hotspot user remove $cleanupUserId
+            } else={
+              :error "Cleanup ownership mismatch; refusing to remove another session"
             }
           }
         }
@@ -158,9 +161,11 @@
           :local cleanupProfileId [/ip hotspot user profile find where name=$cleanupProfileName]
           :if ([:len $cleanupProfileId] > 0) do={ /ip hotspot user profile remove $cleanupProfileId }
         }
+        :set cleanupSucceeded true
       } do={
         :log warning ("EAM-WIFI cleanup also failed for event " . $eventId . ": " . $cleanupErr)
       }
+      :set resultPayload {"cleanup_succeeded"=$cleanupSucceeded}
     }
 
     :local ackObject {"event_id"=$eventId;"success"=$success;"result_payload"=$resultPayload;"error"=$errText}
