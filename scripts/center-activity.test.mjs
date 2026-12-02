@@ -72,6 +72,7 @@ test("registration and login reports are wired to successful auth flows", async 
   const authFlow = source.slice(source.indexOf('$("auth-form").addEventListener'), source.indexOf("async function signOut()"));
   assert.ok(authFlow.indexOf("if (!result.access_token)") < authFlow.indexOf("reportEamActivity("), "unconfirmed signup without a session must not send an unauthenticated event");
   
+});
 
 test("expected stale-registration 409 is quiet and rejected responses never log the bearer token", async () => {
   const source = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
