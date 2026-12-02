@@ -925,6 +925,8 @@ async function loadPlatformHealth() {
       ["Customer sessions queued / active", number(s.sessions_queued) + " / " + number(s.sessions_active)],
       ["Sessions expired / blocked", number(s.sessions_expired) + " / " + number(s.sessions_blocked)],
       ["Vouchers unused / redeemed", number(s.vouchers_unused) + " / " + number(s.vouchers_redeemed)],
+      ["Voucher activations pending / retryable", number(s.voucher_reservations_pending) + " / " + number(s.voucher_reservations_retryable)],
+      ["Voucher activations needing review", number(s.voucher_reservations_manual_review)],
       ["Router subscriptions active / pending", number(s.subscriptions_active) + " / " + number(s.subscriptions_pending)],
       ["Router subscriptions expired", number(s.subscriptions_expired)],
       ["New support messages", number(s.support_new)]
