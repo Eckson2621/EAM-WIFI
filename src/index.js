@@ -55,7 +55,7 @@ async function proxyAuth(request, env, path, activityType = null) {
         } else {
           void reportCenterActivity("login", accessToken);
           const createdAt = Date.parse(authData.user?.created_at || "");
-          if (Number.isFinite(createdAt) && Date.now() - createdAt <= 48 * 60 * 60 * 1000) {
+          if (Number.isFinite(createdAt) && Date.now() - createdAt <= 7 * 24 * 60 * 60 * 1000) {
             void reportCenterActivity("register", accessToken);
           }
         }
