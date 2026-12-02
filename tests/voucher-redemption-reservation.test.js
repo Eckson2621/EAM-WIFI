@@ -47,3 +47,16 @@ test("router event polling accepts the five-minute trial and closes abandoned fi
   assert.match(claim, /Final router acknowledgement lease expired/);
   assert.match(claim, /FOR UPDATE[\s\S]*?SKIP LOCKED/);
 });
+
+test("legacy queued voucher events remain completable without a new reservation ID", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const complete = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.complete_router_event"));
+  assert.match(complete, /Events created before this migration have no voucher_id/);
+  assert.match(complete, /IF v_voucher_id IS NOT NULL THEN/);
+});
+
+test("expired router subscriptions cannot claim new voucher activation events", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const claim = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.claim_router_events"), sql.indexOf("CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher"));
+  assert.match(claim, /v_subscription_active OR e\.event_type = 'session_expiry_requested'/);
+});
