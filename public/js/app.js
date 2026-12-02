@@ -980,6 +980,7 @@ async function loadPlatformAccounts() {
   } catch(error) { host.textContent=error.message; }
   await loadPlatformUsers();
 }
+$("platform-users-refresh")?.addEventListener("click", loadPlatformUsers);
 async function loadPlatformUsers() {
   const host = $("platform-users");
   if (!host) return;
