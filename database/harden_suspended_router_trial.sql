@@ -35,10 +35,10 @@ BEGIN
     'private.authenticate_router_device(text)'::regprocedure
   ) INTO v_definition;
 
-  IF position('v_sub.status<>''active''' IN v_definition) = 0 THEN
+  IF v_definition !~ 'v_sub\\.status\\s*<>\\s*''active''' THEN
     RAISE EXCEPTION 'Unexpected authenticate_router_device definition; inspect before applying';
   END IF;
-  v_updated := replace(v_definition, 'v_sub.status<>''active''', 'v_sub.status=''pending''');
+  v_updated := regexp_replace(v_definition, 'v_sub\\.status\\s*<>\\s*''active''', 'v_sub.status = ''pending''', 'g');
   EXECUTE v_updated;
 
   SELECT pg_get_functiondef(
@@ -55,12 +55,12 @@ BEGIN
     'public.issue_paid_wifi_voucher_for_router(uuid,uuid,uuid,bigint,text,text,text)'::regprocedure
   ) INTO v_definition;
 
-  IF position('(rs.status <> ''active'' AND rs.trial_expires_at > now())' IN v_definition) = 0 THEN
+  IF v_definition !~ '\\(rs\\.status\\s*<>\\s*''active''\\s+AND\\s+rs\\.trial_expires_at\\s*>\\s*now\\(\\)\\)' THEN
     RAISE EXCEPTION 'Unexpected per-router voucher issuance definition; inspect before applying';
   END IF;
-  v_updated := replace(
+  v_updated := regexp_replace(
     v_definition,
-    '(rs.status <> ''active'' AND rs.trial_expires_at > now())',
+    '\\(rs\\.status\\s*<>\\s*''active''\\s+AND\\s+rs\\.trial_expires_at\\s*>\\s*now\\(\\)\\)',
     '(rs.status = ''pending'' AND rs.trial_expires_at > now())'
   );
   EXECUTE v_updated;
