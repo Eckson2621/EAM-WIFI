@@ -9,3 +9,9 @@ binding = "ASSETS"
 [vars]
 SUPABASE_URL = "https://jvzjzmfnxytryzpylrqj.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Ajn7XOxAkv00DmrXOG-YDA__-b2FVt8"
+
+# Isolated preview bindings. These deliberately do not point at the live Supabase
+# project; provision a dedicated preview Supabase project before testing data flows.
+[previews.vars]
+SUPABASE_URL = "https://preview-not-configured.invalid"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_preview_not_configured"
