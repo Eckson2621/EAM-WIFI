@@ -10,4 +10,6 @@ test("router billing contact migration updates both router setup and heartbeat r
   assert.equal((migration.match(/'0613794448'/g) || []).length, 2);
   assert.equal((migration.match(/'653740570'/g) || []).length, 2);
   assert.match(migration, /IF v_updated = v_definition THEN\s+RAISE EXCEPTION/i);
+  assert.match(docs, /Platform billing contact: Airtel Lipa 653740570/);
+  assert.doesNotMatch(docs, /Platform billing contact: 0613794448/);
 });
