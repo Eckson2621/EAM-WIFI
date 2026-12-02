@@ -60,3 +60,13 @@ test("expired router subscriptions cannot claim new voucher activation events", 
   const claim = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.claim_router_events"), sql.indexOf("CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher"));
   assert.match(claim, /v_subscription_active OR e\.event_type = 'session_expiry_requested'/);
 });
+
+test("Super Admin health exposes voucher activations that need attention", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.match(sql, /voucher_reservations_pending/);
+  assert.match(sql, /voucher_reservations_retryable/);
+  assert.match(sql, /voucher_reservations_manual_review/);
+  assert.match(app, /Voucher activations pending \/ retryable/);
+  assert.match(app, /Voucher activations needing review/);
+});
