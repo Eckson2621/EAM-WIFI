@@ -53,13 +53,14 @@ Do not paste API tokens into chat, source files, commits, screenshots or support
 Cloudflare's **Workers Builds** Git integration has its own settings under the Worker dashboard's **Settings → Build**. These settings are separate from GitHub Actions secrets and from `wrangler.toml`:
 - Repository: `Eckson2621/EAM-WIFI`
 - Production branch: `main`
-- Build command: `npm run build`
-- Production deploy command: `npx wrangler deploy`
-- Pull-request preview builds must remain previews and must never publish the production Worker. For a validation-only build, use `npx wrangler deploy --dry-run` as the deploy command; do not use a production deploy command on a PR/preview environment.
+- Root directory: `/`
+- Build command: optional. This Worker has no separate frontend compilation step, so `None` is valid. GitHub Actions independently runs `npm run build` for validation.
+- Production deploy command: `npx wrangler deploy` (runs only for the production branch).
+- Preview builds: enable Preview Builds for non-production branches and use the dedicated Preview command `npx wrangler preview`. A PR preview must not run `npx wrangler deploy` or publish the production Worker.
 
 Cloudflare Workers Builds and GitHub Actions use separate credentials. Confirm the selected Workers Builds token is valid for the connected Cloudflare account; updating `WIFI_BUILD_TOKEN` in GitHub does not update the token selected in Cloudflare Workers Builds.
 
-If a Workers Builds check fails, open the failed build in Cloudflare **Workers & Pages → wifi → Deployments → View Build History** and inspect the first error in its build log. Check the selected token, repository root directory, and that Wrangler configuration names the existing Worker `wifi`.
+If a Workers Builds check fails, inspect the complete build log, starting at the first Wrangler error. Confirm that the Wrangler `name` is `wifi`, the root directory contains `wrangler.toml`, and the selected build token is still valid. Cloudflare documents stale/rotated tokens, mismatched Worker names, missing Wrangler configuration, and account-ID mismatches as common causes. For Preview URLs, also confirm a Preview host (`workers.dev` Preview URLs or a custom domain) is enabled. A successful preview is visible in the Worker's **Previews** section; it does not change the active production deployment.
 
 
 ## Router connection status
