@@ -21,6 +21,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Worker without deploying
+        run: npm run build
       - name: Run existing worker tests
         run: npm test
       - name: Verify local Supabase project matches the active Worker project
