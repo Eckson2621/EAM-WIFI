@@ -70,3 +70,16 @@ test("Super Admin health exposes voucher activations that need attention", async
   assert.match(app, /Voucher activations pending \/ retryable/);
   assert.match(app, /Voucher activations needing review/);
 });
+
+
+test("manual voucher issuance honors the active trial and current TSh 7,500 router fee", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const start = sql.lastIndexOf("CREATE OR REPLACE FUNCTION public.issue_paid_wifi_voucher_for_router");
+  const issuance = sql.slice(start);
+  assert.notEqual(start, -1);
+  assert.match(issuance, /private\.router_subscription_is_active\(p_device_id\)/);
+  assert.match(issuance, /TSh 7,500 per router per month/);
+  assert.doesNotMatch(issuance, /TSh 6,000/);
+  assert.match(issuance, /d\.organization_id = p_organization_id/);
+  assert.match(issuance, /GRANT EXECUTE ON FUNCTION public\.issue_paid_wifi_voucher_for_router/);
+});
