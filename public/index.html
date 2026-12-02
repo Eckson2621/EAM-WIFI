@@ -184,6 +184,11 @@
         <button id="enable-admin-notifications" class="secondary" type="button">Enable phone notifications · Washa arifa</button>
         <p id="admin-notification-status" class="muted small" role="status">Notifications have not been enabled.</p>
       </section>
+      <section class="panel admin-inbox" aria-label="All registered users">
+        <div class="dashboard-head"><div><p class="eyebrow">ALL ACCOUNTS</p><h3>All registered users · Watumiaji wote waliosajiliwa</h3></div><button class="secondary" type="button" onclick="loadPlatformUsers()">Refresh users</button></div>
+        <p class="muted small">This list includes every account created with email, even if the person has not registered a business or connected a router. It does not automatically approve or grant business access.</p>
+        <div id="platform-users" class="stack"><p class="muted">Loading registered users…</p></div>
+      </section>
       <div class="admin-section-head"><h3>Business registration approvals</h3><p class="muted">Approve the business account once at no charge. Each router is billed separately at TSh 7,500/month after its five-minute connection test.</p></div>
       <div id="platform-accounts" class="stack"><p class="muted">Loading business accounts…</p></div>
       <div class="admin-section-head"><h3>Router subscriptions · Malipo ya kila router</h3><p class="muted">Each router is billed independently at TSh 7,500 per month after its five-minute test. Approving one router does not activate or extend another router.</p></div>
