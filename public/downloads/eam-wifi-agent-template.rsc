@@ -43,6 +43,7 @@
     :local resultPayload {}
     :local cleanupUsername ""
     :local cleanupProfileName ""
+    :local cleanupProfileCreated false
     :onerror applyErr in={
       :if ($eventType = "voucher_redemption_requested") do={
         :local username ($payload->"username")
@@ -68,6 +69,7 @@
         :local profileId [/ip hotspot user profile find where name=$profileName]
         :if ([:len $profileId] = 0) do={
           /ip hotspot user profile add name=$profileName shared-users=$maxDevices
+          :set cleanupProfileCreated true
           :set profileId [/ip hotspot user profile find where name=$profileName]
         } else={
           /ip hotspot user profile set $profileId shared-users=$maxDevices
@@ -142,7 +144,7 @@
             }
           }
         }
-        :if ([:len $cleanupProfileName] > 0) do={
+        :if ($cleanupProfileCreated = true && [:len $cleanupProfileName] > 0) do={
           :local cleanupProfileId [/ip hotspot user profile find where name=$cleanupProfileName]
           :if ([:len $cleanupProfileId] > 0) do={ /ip hotspot user profile remove $cleanupProfileId }
         }
