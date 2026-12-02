@@ -105,6 +105,7 @@ database/router_heartbeat_freshness_guard.sql  Require fresh heartbeat before vo
 database/network_device_member_status_read.sql  Let each business member inspect its router status
 public/downloads/eam-wifi-agent-template.rsc  Unconfigured template personalized at router pairing
 database/global_unique_voucher_generation.sql  Global unique voucher generator
+database/fix_voucher_redemption_reservation.sql  Reserve vouchers until router acknowledgement; safe retry/manual review
 database/protect_redeemed_voucher_history.sql  Voucher history protection
 database/manual_paid_voucher_issue.sql  Manual paid-voucher issuance and sales ledger
 database/platform_monthly_subscription_approval.sql  legacy business-subscription workflow (not the current per-router billing flow)
