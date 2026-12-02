@@ -37,3 +37,13 @@ test("voucher reservation is held for manual review when cleanup cannot be confi
   assert.match(sql, /ELSE 'manual_review'/);
   assert.match(sql, /cleanup_confirmed = v_cleanup_confirmed/);
 });
+
+test("router event polling accepts the five-minute trial and closes abandoned final leases", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  const claim = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.claim_router_events"), sql.indexOf("CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher"));
+  assert.match(claim, /private\.router_subscription_is_active\(v_device_id\)/);
+  assert.match(claim, /attempt_count >= 5/);
+  assert.match(claim, /state = 'manual_review'/);
+  assert.match(claim, /Final router acknowledgement lease expired/);
+  assert.match(claim, /FOR UPDATE[\s\S]*?SKIP LOCKED/);
+});
