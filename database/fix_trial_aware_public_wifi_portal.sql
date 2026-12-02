@@ -1,6 +1,7 @@
--- Make the public captive portal honor the same paid-or-five-minute-trial
--- subscription rule used by router authentication and voucher redemption.
--- Apply after database/router_trial_7500_billing.sql.
+-- Keep the public captive portal informative even when a router is offline.
+-- Voucher activation remains guarded by private.redeem_wifi_voucher.
+-- Apply after database/router_trial_7500_billing.sql and
+-- database/isolate_public_portal_definer_rpcs.sql.
 
 CREATE OR REPLACE FUNCTION private.public_wifi_portal(p_slug text)
 RETURNS jsonb
@@ -20,11 +21,12 @@ AS $function$
     'contact_phone', o.contact_phone,
     'payment_phone', coalesce(os.payment_phone, o.contact_phone),
     'payment_instructions', os.payment_instructions,
-    'router_ready', (
+    'router_ready', coalesce(
       d.vendor = 'mikrotik'
       AND d.connection_status = 'online'
       AND d.last_seen_at > now() - interval '2 minutes'
-      AND private.router_subscription_is_active(d.id)
+      AND private.router_subscription_is_active(d.id),
+      false
     ),
     'packages', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
@@ -45,19 +47,23 @@ AS $function$
     ), '[]'::jsonb)
   )
   FROM public.hotspot_sites hs
-  JOIN public.network_devices d
-    ON d.site_id = hs.id AND d.organization_id = hs.organization_id
-  JOIN public.router_subscriptions rs
-    ON rs.device_id = d.id
-   AND private.router_subscription_is_active(d.id)
   JOIN public.organizations o ON o.id = hs.organization_id
+  LEFT JOIN LATERAL (
+    SELECT nd.id, nd.vendor, nd.connection_status, nd.last_seen_at
+    FROM public.network_devices nd
+    WHERE nd.site_id = hs.id
+      AND nd.organization_id = hs.organization_id
+    ORDER BY (
+      nd.vendor = 'mikrotik'
+      AND nd.connection_status = 'online'
+      AND nd.last_seen_at > now() - interval '2 minutes'
+      AND private.router_subscription_is_active(nd.id)
+    ) DESC, nd.created_at
+    LIMIT 1
+  ) d ON true
   LEFT JOIN public.organization_settings os ON os.organization_id = o.id
   WHERE hs.slug = p_slug
     AND hs.status = 'active'
     AND o.status = 'active'
-    AND d.vendor = 'mikrotik'
-    AND d.connection_status = 'online'
-    AND d.last_seen_at > now() - interval '2 minutes'
-  ORDER BY d.created_at
   LIMIT 1;
 $function$;
