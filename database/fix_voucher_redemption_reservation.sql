@@ -516,7 +516,18 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Router does not belong to this business' USING errcode = '23503';
   END IF;
-  IF NOT private.router_subscription_is_active(p_device_id) THEN
+  -- Check the subscription row directly. The private helper is deliberately
+  -- not executable by authenticated clients, and this invoker function must
+  -- not depend on a privilege the business owner does not have.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.router_subscriptions rs
+    WHERE rs.device_id = p_device_id
+      AND (
+        (rs.status = 'active' AND rs.expires_at > now())
+        OR (rs.status <> 'active' AND rs.trial_expires_at > now())
+      )
+  ) THEN
     RAISE EXCEPTION 'Router trial or subscription has expired. Subscription is TSh 7,500 per router per month.' USING errcode = '23514';
   END IF;
 
