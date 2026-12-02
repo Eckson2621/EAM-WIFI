@@ -17,7 +17,7 @@ test("router connector documentation describes the implemented queue agent witho
   const docs = await readFile(new URL("../docs/router-connector-api.md", import.meta.url), "utf8");
   assert.match(docs, /Router event polling/);
   assert.match(docs, /Router event acknowledgement/);
-  assert.match(docs, /bounded batch to 20 events/);
+  assert.match(docs, /limits each batch to 20 events/);
   assert.match(docs, /older .*heartbeat-only diagnostic starter/);
   assert.match(docs, /not yet been proven end-to-end on a physical MikroTik/);
   assert.doesNotMatch(docs, /## Not implemented yet/);
