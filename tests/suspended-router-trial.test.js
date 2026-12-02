@@ -17,6 +17,9 @@ test("heartbeat and owner status functions are hardened consistently and fail cl
   assert.match(sql, /Unexpected authenticate_router_device definition/);
   assert.match(sql, /Unexpected router_subscription_status definition/);
   assert.match(sql, /v_sub\.status=''pending''/);
+  assert.match(sql, /authenticate_router_device trial status label/);
+  assert.match(sql, /router_subscription_status trial status label/);
+  assert.match(sql, /WHEN v_sub\.status = ''pending'' AND v_sub\.trial_expires_at > now\(\) THEN ''trial''/);
 });
 
 test("manual voucher issuance cannot treat a suspended router as trial-active", async () => {
