@@ -24,10 +24,47 @@ async function supabaseFetch(env, path, options = {}, token = "") {
   return fetch(`${env.SUPABASE_URL.replace(/\/$/, "")}${path}`, { ...options, headers });
 }
 
-async function proxyAuth(request, env, path) {
+async function reportCenterActivity(eventType, accessToken) {
+  if (!accessToken) return;
+  try {
+    await fetch("https://pzgnnjwmwylkmikcxwmf.supabase.co/functions/v1/feedback-center", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": "sb_publishable_1jZy2d-qVJOiCZvHoB6-ow_AytoxBA2",
+        "Authorization": `Bearer ${accessToken}`
+      },
+      body: JSON.stringify({ action: "system_activity_ingest", app_name: "EAM WIFI", event_type: eventType })
+    });
+  } catch (error) {
+    console.warn("EAM Center activity report failed", error);
+  }
+}
+
+async function proxyAuth(request, env, path, activityType = null) {
   const body = request.method === "POST" ? await request.text() : undefined;
   const upstream = await supabaseFetch(env, path, { method: request.method, body });
-  return new Response(await upstream.text(), {
+  const responseText = await upstream.text();
+  if (upstream.ok && activityType) {
+    try {
+      const authData = JSON.parse(responseText);
+      const accessToken = authData.access_token;
+      if (accessToken) {
+        if (activityType === "signup") {
+          void reportCenterActivity("register", accessToken);
+        } else {
+          void reportCenterActivity("login", accessToken);
+          const createdAt = Date.parse(authData.user?.created_at || "");
+          if (Number.isFinite(createdAt) && Date.now() - createdAt <= 48 * 60 * 60 * 1000) {
+            void reportCenterActivity("register", accessToken);
+          }
+        }
+      }
+    } catch (error) {
+      console.warn("EAM Center activity response could not be parsed", error);
+    }
+  }
+  return new Response(responseText, {
     status: upstream.status,
     headers: { ...JSON_HEADERS, "cache-control": "no-store" }
   });
@@ -139,9 +176,9 @@ async function handleApi(request, env) {
     } catch {
       return json({ error: "Password security check is temporarily unavailable. Please try again shortly." }, 503);
     }
-    return proxyAuth(request, env, "/auth/v1/signup");
+    return proxyAuth(request, env, "/auth/v1/signup", "signup");
   }
-  if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password");
+  if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password", "login");
   if (path === "/api/auth/logout" && request.method === "POST") {
     const token = getToken(request);
     if (!token) return json({ error: "Authentication required." }, 401);
