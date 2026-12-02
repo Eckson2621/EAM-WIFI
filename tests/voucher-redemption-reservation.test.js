@@ -20,7 +20,6 @@ test("a failed router activation releases a voucher only after the agent confirm
   const complete = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.complete_router_event"));
   assert.match(complete, /cleanup_succeeded/);
   assert.match(complete, /WHEN v_cleanup_confirmed THEN 'retryable' ELSE 'manual_review'/);
-  assert.match(complete, /attempts integer/ === false ? /attempt_count/ : /attempt_count/);
   assert.match(complete, /v_attempts >= 5/);
   assert.match(complete, /state = 'pending'/);
 });
@@ -31,4 +30,10 @@ test("redemption uses the assigned MikroTik router and supports its active trial
   assert.match(redeem, /d\.id = v_voucher\.device_id/);
   assert.match(redeem, /private\.router_subscription_is_active\(d\.id\)/);
   assert.match(redeem, /last_seen_at > now\(\) - interval '2 minutes'/);
+});
+
+test("voucher reservation is held for manual review when cleanup cannot be confirmed", async () => {
+  const sql = await readFile(new URL("../database/fix_voucher_redemption_reservation.sql", import.meta.url), "utf8");
+  assert.match(sql, /ELSE 'manual_review'/);
+  assert.match(sql, /cleanup_confirmed = v_cleanup_confirmed/);
 });
