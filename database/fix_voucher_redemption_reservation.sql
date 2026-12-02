@@ -54,7 +54,7 @@ BEGIN
     SET processing_status = 'failed',
         processed_at = now(),
         claimed_at = NULL,
-        last_error = coalesce(e.last_error, 'Final router acknowledgement lease expired; administrator review required')
+        last_error = 'Final router acknowledgement lease expired; administrator review required'
     WHERE e.device_id = v_device_id
       AND e.processing_status = 'processing'
       AND e.attempt_count >= 5
