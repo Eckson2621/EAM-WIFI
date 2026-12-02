@@ -22,3 +22,15 @@ test("router connector documentation describes the implemented queue agent witho
   assert.match(docs, /not yet been proven end-to-end on a physical MikroTik/);
   assert.doesNotMatch(docs, /## Not implemented yet/);
 });
+
+
+test("failed voucher provisioning attempts clean up only session-owned hotspot objects", async () => {
+  const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
+  assert.match(script, /:local cleanupUsername ""/);
+  assert.match(script, /:local cleanupProfileName ""/);
+  assert.match(script, /\/ip hotspot user get \$cleanupUserId comment\] = \("EAM-WIFI:" \. \$sessionId\)/);
+  assert.match(script, /\/ip hotspot active remove \[find where user=\$cleanupUsername\]/);
+  assert.match(script, /\/ip hotspot user remove \$cleanupUserId/);
+  assert.match(script, /\/ip hotspot user profile remove \$cleanupProfileId/);
+  assert.match(script, /cleanup also failed/);
+});
