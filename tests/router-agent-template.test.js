@@ -45,3 +45,11 @@ test("session expiry removes only the Hotspot user owned by that session", async
   assert.match(script, /remainingProfileUsers \[\/ip hotspot user find where profile=\$profileName\]/);
   assert.match(script, /if \(\[:len \$remainingProfileUsers\] = 0\)/);
 });
+
+test("router agent confirms cleanup status before a failed voucher can be retried", async () => {
+  const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
+  assert.match(script, /:local cleanupSucceeded false/);
+  assert.match(script, /:set cleanupSucceeded true/);
+  assert.match(script, /"cleanup_succeeded"=\$cleanupSucceeded/);
+  assert.match(script, /Cleanup ownership mismatch/);
+});
