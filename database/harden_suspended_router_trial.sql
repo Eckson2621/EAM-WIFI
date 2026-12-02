@@ -39,6 +39,13 @@ BEGIN
     RAISE EXCEPTION 'Unexpected authenticate_router_device definition; inspect before applying';
   END IF;
   v_updated := regexp_replace(v_definition, 'v_sub\.status\s*<>\s*''active''', 'v_sub.status = ''pending''', 'g');
+  IF v_updated !~ 'WHEN\s+v_sub\.status\s*=\s*''pending''\s+AND\s+v_sub\.trial_expires_at\s*>\s*now\(\)\s+THEN\s*''trial''' THEN
+    IF v_updated !~ 'WHEN\s+v_sub\.trial_expires_at\s*>\s*now\(\)\s+THEN\s*''trial''' THEN
+      RAISE EXCEPTION 'Unexpected authenticate_router_device trial status label; inspect before applying';
+    END IF;
+    v_updated := regexp_replace(v_updated, 'WHEN\s+v_sub\.trial_expires_at\s*>\s*now\(\)\s+THEN\s*''trial''',
+      'WHEN v_sub.status = ''pending'' AND v_sub.trial_expires_at > now() THEN ''trial''', 'g');
+  END IF;
   EXECUTE v_updated;
 
   SELECT pg_get_functiondef(
@@ -49,6 +56,13 @@ BEGIN
     RAISE EXCEPTION 'Unexpected router_subscription_status definition; inspect before applying';
   END IF;
   v_updated := regexp_replace(v_definition, 'v_sub\.status\s*<>\s*''active''', 'v_sub.status = ''pending''', 'g');
+  IF v_updated !~ 'WHEN\s+v_sub\.status\s*=\s*''pending''\s+AND\s+v_sub\.trial_expires_at\s*>\s*now\(\)\s+THEN\s*''trial''' THEN
+    IF v_updated !~ 'WHEN\s+v_sub\.trial_expires_at\s*>\s*now\(\)\s+THEN\s*''trial''' THEN
+      RAISE EXCEPTION 'Unexpected router_subscription_status trial status label; inspect before applying';
+    END IF;
+    v_updated := regexp_replace(v_updated, 'WHEN\s+v_sub\.trial_expires_at\s*>\s*now\(\)\s+THEN\s*''trial''',
+      'WHEN v_sub.status = ''pending'' AND v_sub.trial_expires_at > now() THEN ''trial''', 'g');
+  END IF;
   EXECUTE v_updated;
 
   SELECT pg_get_functiondef(
