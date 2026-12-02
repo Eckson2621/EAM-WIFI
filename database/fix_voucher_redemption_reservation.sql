@@ -20,6 +20,122 @@ ALTER TABLE public.voucher_redemption_reservations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.voucher_redemption_reservations FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.voucher_redemption_reservations FROM PUBLIC, anon, authenticated;
 
+-- Trial-aware queue polling. Expired final leases are closed as manual-review
+-- cases instead of remaining permanently stuck in processing.
+CREATE OR REPLACE FUNCTION private.claim_router_events(p_token_hash text, p_limit integer DEFAULT 20)
+RETURNS TABLE(id uuid, session_id uuid, event_type text, event_payload jsonb, occurred_at timestamptz, attempt_count integer)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_device_id uuid;
+  v_subscription_active boolean;
+BEGIN
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 50 THEN
+    RAISE EXCEPTION 'Event batch size must be between 1 and 50' USING errcode = '22023';
+  END IF;
+
+  SELECT c.device_id INTO v_device_id
+  FROM private.router_device_credentials c
+  WHERE c.token_hash = p_token_hash AND c.revoked_at IS NULL AND c.expires_at > now()
+  ORDER BY c.created_at DESC LIMIT 1;
+  IF v_device_id IS NULL THEN
+    RAISE EXCEPTION 'Router credential is invalid or expired' USING errcode = '28000';
+  END IF;
+  PERFORM private.authenticate_router_device(p_token_hash);
+  v_subscription_active := private.router_subscription_is_active(v_device_id);
+
+  -- A router that disappears after its fifth claim cannot leave a reservation
+  -- looking active forever. We cannot infer whether RouterOS applied the user,
+  -- so retain the voucher and require an administrator to inspect the router.
+  WITH exhausted AS (
+    UPDATE public.router_events e
+    SET processing_status = 'failed',
+        processed_at = now(),
+        claimed_at = NULL,
+        last_error = coalesce(e.last_error, 'Final router acknowledgement lease expired; administrator review required')
+    WHERE e.device_id = v_device_id
+      AND e.processing_status = 'processing'
+      AND e.attempt_count >= 5
+      AND e.claimed_at < now() - interval '2 minutes'
+    RETURNING e.session_id, e.event_type, e.event_payload
+  )
+  UPDATE public.voucher_redemption_reservations r
+  SET state = 'manual_review',
+      cleanup_confirmed = false,
+      last_error = 'Router acknowledgement was lost after the final attempt; inspect the physical router before retrying.',
+      updated_at = now()
+  FROM exhausted x
+  WHERE x.event_type = 'voucher_redemption_requested'
+    AND r.voucher_id = nullif(x.event_payload->>'voucher_id', '')::uuid
+    AND r.session_id = x.session_id
+    AND r.state = 'pending';
+
+  UPDATE public.access_sessions s
+  SET session_status = 'blocked', disconnected_at = now(), updated_at = now()
+  WHERE s.device_id = v_device_id
+    AND s.session_status = 'queued'
+    AND EXISTS (
+      SELECT 1 FROM public.router_events e
+      WHERE e.session_id = s.id
+        AND e.event_type = 'voucher_redemption_requested'
+        AND e.processing_status = 'failed'
+        AND e.attempt_count >= 5
+        AND e.last_error LIKE 'Final router acknowledgement lease expired%'
+    );
+
+  IF v_subscription_active THEN
+    INSERT INTO public.router_events(organization_id, device_id, session_id, event_type, event_payload)
+    SELECT s.organization_id, s.device_id, s.id, 'session_expiry_requested',
+           jsonb_build_object('username', s.username, 'reason', 'package_expiry')
+    FROM public.access_sessions s
+    WHERE s.device_id = v_device_id
+      AND s.session_status IN ('queued', 'active')
+      AND s.expires_at IS NOT NULL AND s.expires_at <= now()
+      AND NOT EXISTS (
+        SELECT 1 FROM public.router_events e
+        WHERE e.session_id = s.id AND e.event_type = 'session_expiry_requested'
+          AND e.processing_status IN ('pending', 'processing', 'processed')
+      );
+  ELSE
+    INSERT INTO public.router_events(organization_id, device_id, session_id, event_type, event_payload)
+    SELECT s.organization_id, s.device_id, s.id, 'session_expiry_requested',
+           jsonb_build_object('username', s.username, 'reason', 'router_subscription_expired')
+    FROM public.access_sessions s
+    WHERE s.device_id = v_device_id
+      AND s.session_status IN ('queued', 'active', 'paused')
+      AND NOT EXISTS (
+        SELECT 1 FROM public.router_events e
+        WHERE e.session_id = s.id AND e.event_type = 'session_expiry_requested'
+          AND e.event_payload->>'reason' = 'router_subscription_expired'
+          AND e.processing_status IN ('pending', 'processing', 'processed')
+      );
+  END IF;
+
+  RETURN QUERY
+  WITH claimable AS (
+    SELECT e.id
+    FROM public.router_events e
+    WHERE e.device_id = v_device_id
+      AND (e.processing_status = 'pending'
+        OR (e.processing_status = 'processing' AND e.claimed_at < now() - interval '2 minutes'))
+      AND e.attempt_count < 5
+    ORDER BY e.occurred_at
+    FOR UPDATE SKIP LOCKED
+    LIMIT p_limit
+  )
+  UPDATE public.router_events e
+  SET processing_status = 'processing',
+      claimed_at = now(),
+      attempt_count = e.attempt_count + 1
+  FROM claimable c
+  WHERE e.id = c.id
+  RETURNING e.id, e.session_id, e.event_type, e.event_payload, e.occurred_at, e.attempt_count;
+END;
+$function$;
+
+
 CREATE OR REPLACE FUNCTION private.redeem_wifi_voucher(p_slug text, p_code text, p_mac_address text)
 RETURNS jsonb
 LANGUAGE plpgsql
