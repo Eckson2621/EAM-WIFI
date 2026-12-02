@@ -120,9 +120,19 @@
         :if ($eventType = "session_expiry_requested") do={
           :local username ($payload->"username")
           :local profileName ("EAMWIFI-" . [:pick $sessionId 0 8])
-          /ip hotspot active remove [find where user=$username]
-          /ip hotspot user remove [find where name=$username]
-          /ip hotspot user profile remove [find where name=$profileName]
+          :local expiryUserId [/ip hotspot user find where name=$username]
+          :if ([:len $expiryUserId] > 0) do={
+            :if ([/ip hotspot user get $expiryUserId comment] = ("EAM-WIFI:" . $sessionId)) do={
+              /ip hotspot active remove [find where user=$username]
+              /ip hotspot user remove $expiryUserId
+            } else={
+              :error "Expiry ownership mismatch; refusing to remove another Hotspot user"
+            }
+          }
+          :local remainingProfileUsers [/ip hotspot user find where profile=$profileName]
+          :if ([:len $remainingProfileUsers] = 0) do={
+            /ip hotspot user profile remove [find where name=$profileName]
+          }
           :set resultPayload {"username"=$username;"expired"=true}
         } else={
           :error ("Unsupported EAM-WIFI event: " . $eventType)
