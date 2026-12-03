@@ -333,8 +333,7 @@
    if(!worker)return;
    const state=await askWorker(worker,"GET_VERSION_STATE");
    if(!state||!state.ok||!state.hasUpdate)return;
-   const release=await getRelease();
-   if(!release)return;
+   const release=await getRelease()||{version:state.availableCache,title:"Toleo jipya la EAM-WIFI linapatikana.",release_notes:"Unaweza kuendelea na toleo la sasa au kusasisha sasa."};
    const releaseTag=String(release.version||release.id||release.created_at||release.title||"published-release")+"|"+state.availableCache;
    try{if(localStorage.getItem(dismissedKey)===releaseTag)return;}catch(_){}
    showPrompt(release,releaseTag,worker);
