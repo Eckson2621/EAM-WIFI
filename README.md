@@ -14,8 +14,8 @@ EAM-WIFI is a multi-tenant Wi-Fi hotspot management application by EAM VENTURES.
 - Platform access: business registration is free and remains pending until the Super Admin approves the account. Each router is billed independently at TSh 7,500 per month after its five-minute first-connection trial; approval of one router does not activate another. Voucher issuance is blocked for a router whose own subscription is pending or expired.
 - Customer portal: `/portal?site=<business-slug>` displays that business's contact number, payment number, instructions and active packages. The owner manually verifies payment to their own number, records it, and issues one voucher. Voucher redemption atomically consumes the voucher, returns one-time hotspot login credentials and queues a router event.
 - The Worker forwards the signed-in user's JWT and does not use a service-role key.
-- Private chat attachment bucket (`chat-attachments`) is provisioned as private, with participant-scoped Storage policies and a 15 MB file limit; the browser upload UI is not yet connected.
-- Chat tables are enabled in the `supabase_realtime` publication with RLS, but the current chat screen still refreshes by polling; a Realtime client subscription is not yet wired.
+- Private chat attachment bucket (`chat-attachments`) is private and participant-scoped. The chat UI uploads image/PDF attachments through authenticated Worker routes, enforces a 15 MB limit, and serves downloads through an authenticated attachment route.
+- Chat uses an authenticated Supabase Realtime subscription for conversation messages and participant changes. Regression tests cover the subscription, authenticated attachment routes, file-size limit, metadata constraints and Realtime publication migration.
 
 ## Existing Supabase project
 
