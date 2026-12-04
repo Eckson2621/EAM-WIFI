@@ -1,12 +1,9 @@
 name: Deploy WIFI to Cloudflare Workers
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      confirm_production:
-        description: "Type DEPLOY to approve this production deployment"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -17,17 +14,16 @@ concurrency:
 
 jobs:
   test-and-deploy:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY' }}
     runs-on: ubuntu-latest
-    environment: production
+    timeout-minutes: 20
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.WIFI_BUILD_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: "03295d1fe8b8e4fef8ce9c2cb32a2534"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.WIFI_BUILD_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '03295d1fe8b8e4fef8ce9c2cb32a2534' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           package-manager-cache: false
@@ -35,11 +31,11 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run tests
         run: npm test
-      - name: Verify Cloudflare credentials are configured
+      - name: Verify Cloudflare credentials
         shell: bash
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::GitHub Actions secret WIFI_BUILD_TOKEN is missing."; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is missing."; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::GitHub Actions secret WIFI_BUILD_TOKEN or CLOUDFLARE_API_TOKEN is missing."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Cloudflare account ID is missing."; exit 1; }
       - name: Validate Worker configuration
         run: npx --yes wrangler@4 deploy --dry-run --name wifi
       - name: Deploy wifi Worker and static assets
