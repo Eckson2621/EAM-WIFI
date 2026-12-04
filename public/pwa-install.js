@@ -32,7 +32,7 @@
       if (node.querySelector('.pwa-brand-icon')) return;
       const img = document.createElement('img');
       img.className = 'pwa-brand-icon';
-      img.src = '/icons/icon.svg';
+      img.src = '/icons/app-icon.png';
       img.alt = '';
       img.setAttribute('aria-hidden', 'true');
       node.prepend(img);
@@ -58,7 +58,7 @@
     panel.className = 'pwa-install-panel';
     panel.innerHTML = `
       <button type="button" class="pwa-install-close" aria-label="Close install panel">×</button>
-      <img class="pwa-install-logo" src="/icons/logo.svg" alt="App logo"><div class="pwa-install-head"><img src="/icons/icon.svg" alt=""><div><div class="pwa-install-title">Install ${APP_NAME}</div><div class="pwa-install-sub">Sakinisha kwenye simu au kompyuta</div></div></div>
+      <img class="pwa-install-logo" src="/icons/app-icon.png" alt="App logo"><div class="pwa-install-head"><img src="/icons/app-icon.png" alt=""><div><div class="pwa-install-title">Install ${APP_NAME}</div><div class="pwa-install-sub">Sakinisha kwenye simu au kompyuta</div></div></div>
       <button type="button" class="pwa-install-btn" id="pwa-install-action">Install App · Sakinisha</button>
       <div class="pwa-install-help" id="pwa-install-help"></div>`;
     document.body.appendChild(panel);
