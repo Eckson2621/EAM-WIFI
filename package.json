@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node --check src/index.js && wrangler deploy --dry-run"
   },
   "devDependencies": {
     "wrangler": "4.166.0"

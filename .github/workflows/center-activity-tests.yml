@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/center-activity-20261129, fix/wifi-center-registration-backfill-20261202]
+    branches: [main, feature/center-activity-20261129, fix/wifi-center-registration-backfill-20261202, preview/wifi-airtel-payment-contact-20261202]
 
 permissions:
   contents: read

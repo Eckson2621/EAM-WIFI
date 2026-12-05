@@ -41,9 +41,14 @@
     :local success false
     :local errText ""
     :local resultPayload {}
+    :local cleanupUsername ""
+    :local cleanupProfileName ""
+    :local cleanupProfileCreated false
+    :local cleanupSucceeded false
     :onerror applyErr in={
       :if ($eventType = "voucher_redemption_requested") do={
         :local username ($payload->"username")
+        :set cleanupUsername $username
         :local password ($payload->"password")
         :local macAddress ($payload->"mac_address")
         :local duration [:tonum ($payload->"duration_seconds")]
@@ -59,11 +64,13 @@
         :local upValue ($payload->"speed_up_kbps")
         :if ([:typeof $upValue] != "nil") do={ :set up [:tonum $upValue] }
         :local profileName ("EAMWIFI-" . [:pick $sessionId 0 8])
+        :set cleanupProfileName $profileName
         :if ([:len $username] < 8 || [:len $password] < 8) do={ :error "Invalid voucher session credentials" }
         :if ($mode = "connected_time" && $duration < 1) do={ :error "Invalid connected-time duration" }
         :local profileId [/ip hotspot user profile find where name=$profileName]
         :if ([:len $profileId] = 0) do={
           /ip hotspot user profile add name=$profileName shared-users=$maxDevices
+          :set cleanupProfileCreated true
           :set profileId [/ip hotspot user profile find where name=$profileName]
         } else={
           /ip hotspot user profile set $profileId shared-users=$maxDevices
@@ -114,9 +121,19 @@
         :if ($eventType = "session_expiry_requested") do={
           :local username ($payload->"username")
           :local profileName ("EAMWIFI-" . [:pick $sessionId 0 8])
-          /ip hotspot active remove [find where user=$username]
-          /ip hotspot user remove [find where name=$username]
-          /ip hotspot user profile remove [find where name=$profileName]
+          :local expiryUserId [/ip hotspot user find where name=$username]
+          :if ([:len $expiryUserId] > 0) do={
+            :if ([/ip hotspot user get $expiryUserId comment] = ("EAM-WIFI:" . $sessionId)) do={
+              /ip hotspot active remove [find where user=$username]
+              /ip hotspot user remove $expiryUserId
+            } else={
+              :error "Expiry ownership mismatch; refusing to remove another Hotspot user"
+            }
+          }
+          :local remainingProfileUsers [/ip hotspot user find where profile=$profileName]
+          :if ([:len $remainingProfileUsers] = 0) do={
+            /ip hotspot user profile remove [find where name=$profileName]
+          }
           :set resultPayload {"username"=$username;"expired"=true}
         } else={
           :error ("Unsupported EAM-WIFI event: " . $eventType)
@@ -126,6 +143,29 @@
     } do={
       :set errText $applyErr
       :log error ("EAM-WIFI event " . $eventId . " failed: " . $applyErr)
+      # Best-effort rollback of only objects owned by this session. Never delete
+      # a pre-existing Hotspot user whose ownership comment does not match.
+      :onerror cleanupErr in={
+        :if ([:len $cleanupUsername] > 0) do={
+          :local cleanupUserId [/ip hotspot user find where name=$cleanupUsername]
+          :if ([:len $cleanupUserId] > 0) do={
+            :if ([/ip hotspot user get $cleanupUserId comment] = ("EAM-WIFI:" . $sessionId)) do={
+              /ip hotspot active remove [find where user=$cleanupUsername]
+              /ip hotspot user remove $cleanupUserId
+            } else={
+              :error "Cleanup ownership mismatch; refusing to remove another session"
+            }
+          }
+        }
+        :if ($cleanupProfileCreated = true && [:len $cleanupProfileName] > 0) do={
+          :local cleanupProfileId [/ip hotspot user profile find where name=$cleanupProfileName]
+          :if ([:len $cleanupProfileId] > 0) do={ /ip hotspot user profile remove $cleanupProfileId }
+        }
+        :set cleanupSucceeded true
+      } do={
+        :log warning ("EAM-WIFI cleanup also failed for event " . $eventId . ": " . $cleanupErr)
+      }
+      :set resultPayload {"cleanup_succeeded"=$cleanupSucceeded}
     }
 
     :local ackObject {"event_id"=$eventId;"success"=$success;"result_payload"=$resultPayload;"error"=$errText}

@@ -12,7 +12,7 @@ EAM-WIFI is a multi-tenant Wi-Fi hotspot management application by EAM VENTURES.
 - Organization membership and Wi-Fi package lookup, scoped by the authenticated user's RLS permissions.
 - Every owner/admin creates and edits their own packages (price, connected-time or wall-clock duration, validity, data cap, speed, max devices). Manual paid voucher issuance requires the exact package amount, records payment method and optional customer phone/reference, and issues one fresh globally unique one-time voucher code.
 - Platform access: business registration is free and remains pending until the Super Admin approves the account. Each router is billed independently at TSh 7,500 per month after its five-minute first-connection trial; approval of one router does not activate another. Voucher issuance is blocked for a router whose own subscription is pending or expired.
-- Customer portal: `/portal?site=<business-slug>` displays that business's contact number, payment number, instructions and active packages. The owner manually verifies payment to their own number, records it, and issues one voucher. Voucher redemption atomically consumes the voucher, returns one-time hotspot login credentials and queues a router event.
+- Customer portal: `/portal?site=<business-slug>` displays that business's contact number, payment number, instructions and active packages. The owner manually verifies payment to their own number, records it, and issues one voucher. Voucher redemption atomically reserves a voucher and queues one-time hotspot credentials; the voucher is marked redeemed only after the paired MikroTik confirms activation. A failed attempt becomes retryable only after the agent confirms cleanup of session-owned router objects; uncertain cleanup is held for administrator review.
 - The Worker forwards the signed-in user's JWT and does not use a service-role key.
 - Private chat attachment bucket (`chat-attachments`) is private and participant-scoped. The chat UI uploads image/PDF attachments through authenticated Worker routes, enforces a 15 MB limit, and serves downloads through an authenticated attachment route.
 - Chat uses an authenticated Supabase Realtime subscription for conversation messages and participant changes. Regression tests cover the subscription, authenticated attachment routes, file-size limit, metadata constraints and Realtime publication migration.
@@ -36,21 +36,38 @@ npm run dev
 
 ## Deploy to Cloudflare Workers
 
-The GitHub Actions workflow deploys the existing Worker named `wifi` using `wrangler.toml`.
+The production Worker is named `wifi` and is configured by `wrangler.toml`.
 
-1. In Cloudflare Dashboard, open **Manage Account → API Tokens** and create an account-owned API token.
-2. Give it **Workers → Editor** permission scoped to the existing Worker named `wifi`, or to the Workers product if that resource scope is unavailable. If `wifi` does not yet exist in the selected account, creating it requires Workers product-level **Admin**.
-3. Make sure the token belongs to the Cloudflare account whose ID is `03295d1fe8b8e4fef8ce9c2cb32a2534`.
-4. In GitHub, open **Settings → Secrets and variables → Actions** for this repository and replace the value of `WIFI_BUILD_TOKEN` with the new token. Do not paste the token into chat, source files, commits, screenshots or support messages.
-5. Commit and push a change to `main`. The production workflow is automatic-only (push to `main`); it runs `npm test` before deploying. There is no manual deployment trigger.
+### Controlled production deployment
 
-The workflow already contains the account ID; a separate `CLOUDFLARE_ACCOUNT_ID` GitHub secret is not used. A token merely existing in GitHub is not proof that it has the correct account or permissions. A live deployment is not confirmed until the workflow succeeds.
+Production deployment is deliberately manual. The GitHub Actions workflow in `.github/workflows/deploy.yml` runs only when an authorized user starts **Actions → Deploy WIFI to Cloudflare Workers** on the `main` branch and enters the exact confirmation word `DEPLOY`. It runs tests and a Wrangler dry-run before publishing the Worker. A normal push or pull request does not deploy production.
+
+The workflow reads:
+- `WIFI_BUILD_TOKEN`: a GitHub Actions secret containing a Cloudflare API token with permission to edit Workers in the EAM VENTURES Cloudflare account.
+- The Cloudflare account ID is already defined in the workflow; do not create a duplicate account-ID secret.
+
+Do not paste API tokens into chat, source files, commits, screenshots or support messages. A successful dry-run is not proof of a live deployment; the deployment job itself must complete successfully.
+
+### Cloudflare Workers Builds (separate integration)
+
+Cloudflare's **Workers Builds** Git integration has its own settings under the Worker dashboard's **Settings → Build**. These settings are separate from GitHub Actions secrets and from `wrangler.toml`:
+- Repository: `Eckson2621/EAM-WIFI`
+- Production branch: `main`
+- Root directory: `/`
+- Build command: optional. This Worker has no separate frontend compilation step, so `None` is valid. GitHub Actions independently runs `npm run build` for validation.
+- Production deploy command: `npx wrangler deploy` (runs only for the production branch).
+- Preview builds: enable Preview Builds for non-production branches and use the dedicated Preview command `npx wrangler preview`. A PR preview must not run `npx wrangler deploy` or publish the production Worker.
+
+Cloudflare Workers Builds and GitHub Actions use separate credentials. Confirm the selected Workers Builds token is valid for the connected Cloudflare account; updating `WIFI_BUILD_TOKEN` in GitHub does not update the token selected in Cloudflare Workers Builds.
+
+If a Workers Builds check fails, inspect the complete build log, starting at the first Wrangler error. Confirm that the Wrangler `name` is `wifi`, the root directory contains `wrangler.toml`, and the selected build token is still valid. Cloudflare documents stale/rotated tokens, mismatched Worker names, missing Wrangler configuration, and account-ID mismatches as common causes. For Preview URLs, also confirm a Preview host (`workers.dev` Preview URLs or a custom domain) is enabled. A successful preview is visible in the Worker's **Previews** section; it does not change the active production deployment.
+
 
 ## Router connection status
 
 Registration creates the router record but does **not** connect to the physical router. The database and Worker support one-time owner pairing, renewable router credentials, outbound heartbeat, authenticated event polling/acknowledgement, retries, and queued session-expiry events. An owner dashboard button generates a one-time credential and a personalized RouterOS 7 installer with the token stored in the router script so it survives reboot. The script creates/removes MikroTik Hotspot users, applies uptime/data/speed/shared-device limits, and acknowledges events.
 
-This is a connector template and has not yet been validated on a physical router; test the exact model and RouterOS release before production. The customer portal and database voucher validation queue exist, but a redeemed voucher does not provide internet until the paired MikroTik connector activates its queued session. Manual payment confirmation and one-code issuance are implemented as the owner-side workflow; no online payment provider is connected.
+This is a connector template and has not yet been validated on a physical router; test the exact model and RouterOS release before production. The customer portal and database voucher reservation queue exist. A voucher remains reserved (not yet consumed) until the paired MikroTik confirms its queued session; if provisioning fails five times, the voucher is retryable only after confirmed cleanup, otherwise it is held for administrator review. Manual payment confirmation and one-code issuance are implemented as the owner-side workflow; no online payment provider is connected.
 
 A private router address such as `192.168.88.1` cannot be reached directly from a public Cloudflare Worker. Do not expose an unrestricted router API port to the internet. MikroTik initiates outbound HTTPS; no inbound router API port is required. See `docs/router-connection.md`, `docs/customer-portal.md` and `docs/hardware-deployment.md`.
 
@@ -88,6 +105,8 @@ database/router_heartbeat_freshness_guard.sql  Require fresh heartbeat before vo
 database/network_device_member_status_read.sql  Let each business member inspect its router status
 public/downloads/eam-wifi-agent-template.rsc  Unconfigured template personalized at router pairing
 database/global_unique_voucher_generation.sql  Global unique voucher generator
+database/fix_voucher_redemption_reservation.sql  Reserve vouchers until router acknowledgement; safe retry/manual review
+database/harden_suspended_router_trial.sql  Prevent suspended routers from using an unexpired first-heartbeat trial
 database/protect_redeemed_voucher_history.sql  Voucher history protection
 database/manual_paid_voucher_issue.sql  Manual paid-voucher issuance and sales ledger
 database/platform_monthly_subscription_approval.sql  legacy business-subscription workflow (not the current per-router billing flow)
