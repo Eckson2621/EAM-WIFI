@@ -407,3 +407,98 @@ test("router integration validation checks config without echoing credentials or
   assert.equal(body.saved, false);
   assert.equal(JSON.stringify(body).includes(secret), false);
 });
+
+
+test("router heartbeat authenticates only a SHA-256 token hash", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "a".repeat(64);
+  let capturedUrl = "";
+  let capturedBody = {};
+  globalThis.fetch = async (url, options = {}) => {
+    capturedUrl = String(url);
+    capturedBody = JSON.parse(String(options.body || "{}"));
+    return new Response(JSON.stringify({ ok: true, device_id: "00000000-0000-0000-0000-000000000001" }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://example.test/api/router/heartbeat", {
+      method: "POST", headers: { authorization: "Bearer " + token }
+    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+    assert.equal(response.status, 200);
+    assert.equal(new URL(capturedUrl).pathname, "/rest/v1/rpc/authenticate_router_device");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    const expectedHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    assert.equal(capturedBody.p_token_hash, expectedHash);
+    assert.equal(JSON.stringify(capturedBody).includes(token), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("router event polling claims a bounded batch using the hashed device credential", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "b".repeat(64);
+  let capturedUrl = "";
+  let capturedBody = {};
+  globalThis.fetch = async (url, options = {}) => {
+    capturedUrl = String(url);
+    capturedBody = JSON.parse(String(options.body || "{}"));
+    return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://example.test/api/router/events", {
+      method: "POST", headers: { authorization: "Bearer " + token }
+    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), []);
+    assert.equal(new URL(capturedUrl).pathname, "/rest/v1/rpc/claim_router_events");
+    assert.equal(capturedBody.p_limit, 20);
+    assert.equal(typeof capturedBody.p_token_hash, "string");
+    assert.equal(capturedBody.p_token_hash.length, 64);
+    assert.equal(capturedBody.p_token_hash.includes(token), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("router event acknowledgement validates the event and forwards only bounded safe fields", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "c".repeat(64);
+  let capturedUrl = "";
+  let capturedBody = {};
+  globalThis.fetch = async (url, options = {}) => {
+    capturedUrl = String(url);
+    capturedBody = JSON.parse(String(options.body || "{}"));
+    return new Response("true", { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://example.test/api/router/events/complete", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({
+        event_id: "00000000-0000-0000-0000-000000000001",
+        success: false,
+        result_payload: { applied: false },
+        error: "x".repeat(1500)
+      })
+    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+    assert.equal(response.status, 200);
+    assert.equal(new URL(capturedUrl).pathname, "/rest/v1/rpc/complete_router_event");
+    assert.equal(capturedBody.p_success, false);
+    assert.equal(capturedBody.p_event_id, "00000000-0000-0000-0000-000000000001");
+    assert.equal(capturedBody.p_error.length, 1000);
+    assert.equal(capturedBody.p_result_payload.applied, false);
+    assert.equal(capturedBody.p_token_hash.length, 64);
+    assert.equal(JSON.stringify(capturedBody).includes(token), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("router event acknowledgement rejects malformed identifiers before database access", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response("true", { status: 200 }); };
+  try {
+    const response = await worker.fetch(new Request("https://example.test/api/router/events/complete", {
+      method: "POST",
+      headers: { authorization: "Bearer " + "d".repeat(64), "content-type": "application/json" },
+      body: JSON.stringify({ event_id: "not-a-uuid", success: true })
+    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+    assert.equal(response.status, 400);
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
