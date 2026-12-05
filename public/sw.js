@@ -1,7 +1,7 @@
 /* Per-device, user-approved PWA version pinning. Bump CACHE_NAME for every release. */
-const CACHE_NAME="eam-wifi-pwa-shell-v10";
+const CACHE_NAME="eam-wifi-pwa-shell-v11";
 const CACHE_PREFIX="eam-wifi-pwa-shell-";
-const CORE_FILES=["/","/index.html","/manifest.webmanifest","/icons/icon.svg","/icons/app-icon.png","/icons/logo.svg","/pwa-install.js","/feedback-center.js"];
+const CORE_FILES=["/","/index.html","/manifest.webmanifest","/icons/icon.svg","/icons/app-icon.png","/icons/app-icon.webp","/icons/logo.svg","/pwa-install.js","/feedback-center.js"];
 const DB_NAME="eam-pwa-version-control";
 const DB_STORE="settings";
 const DB_KEY="selectedCache";
