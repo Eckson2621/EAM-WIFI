@@ -679,7 +679,7 @@ async function loadWorkspace() {
           const noticeHost = document.createElement("div");
           noticeHost.dataset.routerPaymentHost = router.id;
           noticeHost.dataset.organizationId = membership.organization_id;
-          const notice = createRouterPaymentNotice(router);
+          const notice = createRouterPaymentNotice(router, routers);
           if (notice) noticeHost.append(notice); else noticeHost.hidden = true;
           info.append(noticeHost);
         });
@@ -742,7 +742,7 @@ async function loadWorkspace() {
               router_vendor: form.router_vendor.value, router_model: form.router_model.value.trim(),
               integration_type: form.router_vendor.value === "mikrotik" ? "mikrotik_hotspot" : "other"
             }) });
-            feedback.textContent = `Router registered. Connect it to start the 5-minute test. After the test: TSh 7,500/month. Router ID: ${created.device_id}`;
+            feedback.textContent = `Router registered. Wait for Super Admin to grant the business's one 14-day trial to this or another router. Additional routers cost TSh 7,500/month. Router ID: ${created.device_id}`;
             addRouterForm.reset();
             await loadWorkspace();
           } catch (error) { feedback.textContent = error.message; submit.disabled = false; }
@@ -990,7 +990,7 @@ async function loadPlatformAccounts() {
       approve.disabled = account.status === "active";
       const message = document.createElement("small"); message.className="muted";
       approve.addEventListener("click",async()=>{
-        if(!window.confirm(`Approve ${account.name} as an EAM-WIFI business? There is no business registration fee. Each router costs TSh 7,500/month after its 5-minute test.`)) return;
+        if(!window.confirm(`Approve ${account.name} as an EAM-WIFI business? There is no business registration fee. One router may receive a 14-day trial after Super Admin approval; additional routers cost TSh 7,500/month.`)) return;
         approve.disabled=true; message.textContent="Approving business…";
         try {
           await api("/api/platform/admin/approve",{method:"POST",body:JSON.stringify({organization_id:account.id,payment_method:"other",payment_reference:null,months:1})});
