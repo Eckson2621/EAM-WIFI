@@ -439,3 +439,17 @@ test("one-router trial migration enforces one 14-day grant per business", async 
   assert.match(sql, /awaiting_super_admin_trial/);
 });
 
+
+
+test("EAM-WIFI package catalogue enforces connected-time quotas and calendar expiry caps", async () => {
+  const sql = await readFile(new URL("../supabase/migrations/20261209100000_wifi_package_catalog_and_expiry_policy.sql", import.meta.url), "utf8");
+  for (const [price, duration, validity] of [
+    [200, 7200, 1728000], [300, 10800, 1728000], [500, 21600, 1728000],
+    [800, 36000, 1728000], [1000, 86400, 1728000], [5000, 604800, 604800],
+    [10000, 1814400, 1814400], [15000, 2592000, 2592000]
+  ]) {
+    assert.match(sql, new RegExp(price + "\\s*,\\s*" + duration + "\\s*,\\s*" + validity));
+  }
+  assert.match(sql, /max_devices[\\s\\S]*?1/i);
+  assert.match(sql, /connected_time/i);
+});
