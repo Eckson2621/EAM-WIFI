@@ -33,18 +33,3 @@ where not exists (
     and p.price_tzs = c.price_tzs
     and p.duration_seconds = c.duration_seconds
 );
-
--- Make an existing matching package conform to the approved deadline and device cap.
-update public.wifi_packages p
-set validity_seconds = c.validity_seconds,
-    max_devices = 1,
-    session_mode = 'connected_time',
-    is_active = true,
-    name = c.name,
-    description = c.description,
-    display_order = c.display_order,
-    updated_at = now()
-from catalog c
-where p.organization_id = (select id from public.organizations where slug = 'eam-ventures-22b88e44')
-  and p.price_tzs = c.price_tzs
-  and p.duration_seconds = c.duration_seconds;
