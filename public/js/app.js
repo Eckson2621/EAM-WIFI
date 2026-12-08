@@ -1467,7 +1467,7 @@ $("business-form").addEventListener("submit", async (event) => {
     });
     setPlatformCallNotice($("business-message"), "Business registration is free and submitted. One router may receive a 14-day trial after Super Admin approval. Wait for approval before selling vouchers; additional routers cost TSh 7,500 per month.");
     $("business-message").style.color = "#26734d";
-    event.currentTarget.reset();
+    $("business-form").reset();
     await loadWorkspace();
   } catch (error) {
     $("business-message").textContent = error.message;
