@@ -448,7 +448,7 @@ test("EAM-WIFI package catalogue enforces connected-time quotas and calendar exp
     [800, 36000, 1728000], [1000, 86400, 1728000], [5000, 604800, 604800],
     [10000, 1814400, 1814400], [15000, 2592000, 2592000]
   ]) {
-    assert.match(sql, new RegExp(price + "\\s*,\\s*" + duration + "\\s*,\\s*" + validity));
+    assert.match(sql, new RegExp(price + "(?::bigint)?\\s*,\\s*" + duration + "\\s*,\\s*" + validity));
   }
   assert.match(sql, /max_devices[\s\S]*?1/i);
   assert.match(sql, /connected_time/i);
