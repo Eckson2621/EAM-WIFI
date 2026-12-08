@@ -146,6 +146,24 @@ test("additional router registration endpoint rejects unauthenticated requests",
   assert.equal(response.status, 401);
 });
 
+test("Super Admin router trial grant endpoint rejects unauthenticated requests", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/platform/admin/grant-router-trial", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ device_id: "00000000-0000-0000-0000-000000000001" })
+  }), {});
+  assert.equal(response.status, 401);
+});
+
+test("Super Admin router trial grant endpoint validates router ID before database access", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/platform/admin/grant-router-trial", {
+    method: "POST", headers: { authorization: "Bearer test-user-token", "content-type": "application/json" },
+    body: JSON.stringify({ device_id: "not-a-uuid" })
+  }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.match(body.error, /device_id/);
+});
+
 test("Super Admin router approval endpoint rejects unauthenticated requests", async () => {
   const response = await worker.fetch(new Request("https://example.test/api/platform/admin/approve-router", {
     method: "POST", headers: { "content-type": "application/json" },
