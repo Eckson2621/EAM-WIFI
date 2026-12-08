@@ -292,6 +292,7 @@ function createRouterPaymentNotice(router, organizationRouters = []) {
   const trialExpiry = sub && sub.trial_expires_at ? new Date(sub.trial_expires_at).getTime() : 0;
   const trialStarted = Boolean(sub && sub.trial_started_at);
   const trialRunning = trialExpiry > now;
+  const paidExpired = Boolean(sub?.status === "active" && !paid);
   const otherTrialRouter = organizationRouters.find((candidate) => {
     if (candidate.id === router.id) return false;
     const candidateRaw = candidate.router_subscriptions;
@@ -306,17 +307,21 @@ function createRouterPaymentNotice(router, organizationRouters = []) {
     ? "14-day router trial is running · Jaribio linaendelea"
     : trialStarted
       ? "Router trial ended · Muda wa majaribio umeisha"
-      : otherTrialRouter
-        ? "Business trial already used · Jaribio la biashara limetumika"
-        : "Awaiting Super Admin approval · Inasubiri idhini";
+      : paidExpired
+        ? "Paid subscription expired · Usajili umeisha"
+        : otherTrialRouter
+          ? "Business trial already used · Jaribio la biashara limetumika"
+          : "Awaiting Super Admin approval · Inasubiri idhini";
   const detail = document.createElement("p");
   detail.textContent = trialRunning
     ? "Router hii imeidhinishwa kwa siku 14. Muda ukiisha, lipia TSh 7,500 kwa mwezi ili kuendelea."
     : trialStarted
       ? "Siku 14 zimeisha. Lipia TSh 7,500/= kwa mwezi kupitia Airtel Lipa namba 653740570, jina ECKSON AMULIKE MWAMPAJA, kisha hifadhi TxID kwa uthibitisho."
-      : otherTrialRouter
-        ? "Biashara hii tayari imetumia jaribio lake la siku 14 kwenye router nyingine. Router hii inahitaji usajili wa kawaida wa TSh 7,500/= kwa mwezi."
-        : "Router moja tu kwa kila biashara inaweza kupewa siku 14. Subiri Super Admin aidhinishe router hii kabla ya kuanza kuuza vocha.";
+      : paidExpired
+        ? "Muda wa malipo ya router hii umeisha. Lipa TSh 7,500/= kwa mwezi na wasiliana na Super Admin kwa uthibitisho."
+        : otherTrialRouter
+          ? "Biashara hii tayari imetumia jaribio lake la siku 14 kwenye router nyingine. Router hii inahitaji usajili wa kawaida wa TSh 7,500/= kwa mwezi."
+          : "Router moja tu kwa kila biashara inaweza kupewa siku 14. Subiri Super Admin aidhinishe router hii kabla ya kuanza kuuza vocha.";
   const price = document.createElement("strong"); price.textContent = "LIPA TSh 7,500/= kwa mwezi kwa router";
   const phone = document.createElement("p"); phone.textContent = "Airtel Lipa: " + PLATFORM_LIPA_NUMBER + " · Jina la mpokeaji: " + PLATFORM_LIPA_NAME + ". Hifadhi TxID kwa uthibitisho wa Super Admin.";
   const timer = document.createElement("small");
