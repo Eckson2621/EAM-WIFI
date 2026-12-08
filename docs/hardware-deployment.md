@@ -91,4 +91,4 @@ A cloud heartbeat, simulator or successful GitHub deployment is not proof that a
 
 ## Current status
 
-The latest checked GitHub deployment workflow and Center activity integration workflow both completed successfully. The Supabase project is active and the application schema has 24 public application tables with RLS enabled. At the latest database check, there were two Auth users but no registered businesses, routers, packages, vouchers, sales or router events. No physical router has yet been paired. The first real setup therefore still needs business registration/approval, device pairing and the physical acceptance tests above.
+The latest checked GitHub deployment workflow and Center activity integration workflow both completed successfully. The Supabase project is active and the application schema has 25 public application tables with RLS enabled. At the latest database check, there were two Auth users but no registered businesses, routers, packages, vouchers, sales or router events. No physical router has yet been paired. The first real setup therefore still needs business registration/approval, device pairing and the physical acceptance tests above.
