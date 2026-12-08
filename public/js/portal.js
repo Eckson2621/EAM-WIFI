@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const site = (params.get("site") || "").toLowerCase();
 const mac = params.get("mac") || params.get("mac-address") || "";
+let selectedPackage = null;
 
 function showMessage(text, type="error") {
   $("message").textContent = text;
@@ -9,6 +10,16 @@ function showMessage(text, type="error") {
 }
 function money(value) {
   return "TSh " + Number(value || 0).toLocaleString("en-TZ");
+}
+function formatDuration(seconds) {
+  const total = Math.max(0, Number(seconds || 0));
+  const hours = Math.round(total / 3600);
+  if (hours < 24) return hours + " " + (hours === 1 ? "saa" : "masaa");
+  if (hours === 168) return "Wiki moja";
+  if (hours === 504) return "Wiki tatu";
+  if (hours === 720) return "Mwezi mmoja";
+  if (hours % 24 === 0) return (hours / 24) + " siku";
+  return hours + " masaa";
 }
 function safeRouterLoginUrl() {
   const raw = params.get("link-login-only") || "";
@@ -21,97 +32,115 @@ function safeRouterLoginUrl() {
     return (target.protocol === "http:" || target.protocol === "https:") && privateIPv4 ? target.href : "";
   } catch { return ""; }
 }
+function renderPackages(packages) {
+  const host = $("packages");
+  host.replaceChildren();
+  if (!packages?.length) {
+    const empty = document.createElement("p");
+    empty.className = "sub";
+    empty.textContent = "Hakuna vifurushi vilivyowekwa kwa sasa. Wasiliana na msimamizi wa Wi-Fi.";
+    host.append(empty);
+    return;
+  }
+  packages.forEach((pkg) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "package";
+    card.setAttribute("aria-pressed", "false");
+    const price = document.createElement("span");
+    price.className = "price";
+    price.textContent = money(pkg.price_tzs);
+    const duration = document.createElement("span");
+    duration.className = "duration";
+    duration.textContent = pkg.name || formatDuration(pkg.duration_seconds);
+    const selected = document.createElement("span");
+    selected.className = "selected";
+    selected.textContent = "UMECHAGUA / SELECTED";
+    card.append(price, duration, selected);
+    card.addEventListener("click", () => {
+      selectedPackage = pkg;
+      host.querySelectorAll(".package").forEach((item) => item.setAttribute("aria-pressed", String(item === card)));
+      $("selected-package-name").textContent = (pkg.name || formatDuration(pkg.duration_seconds)) + " · " + money(pkg.price_tzs);
+      $("selected-package-detail").textContent = "Muda wa kuunganishwa: " + formatDuration(pkg.duration_seconds) + ". Kifaa kimoja tu.";
+      $("package-selection").classList.add("visible");
+    });
+    host.append(card);
+  });
+}
 async function loadPortal() {
-  if (!site) throw new Error("Wi-Fi site details are missing. Please reconnect to the hotspot.");
+  if (!site) throw new Error("Taarifa za eneo la Wi-Fi hazipo. Unganisha tena kwenye mtandao.");
   const response = await fetch("/api/public/portal?site=" + encodeURIComponent(site), { cache: "no-store" });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Unable to load this Wi-Fi service.");
-  $("business-name").textContent = data.business_name || "Wi-Fi access";
+  if (!response.ok) throw new Error(data.error || "Imeshindikana kufungua huduma ya Wi-Fi.");
+  $("business-name").textContent = data.business_name || "Karibu EAM-WIFI";
+  const dot = $("router-dot");
+  $("router-status").textContent = data.router_ready ? "Router iko tayari kupokea vocha" : "Router bado haijaunganishwa";
+  dot.classList.toggle("online", Boolean(data.router_ready));
   const contact = $("business-contact");
   contact.replaceChildren();
   const phone = String(data.contact_phone || "").trim();
-  if (phone) {
-    const text = document.createElement("p");
-    text.textContent = "Business contact: " + phone;
-    const link = document.createElement("a");
-    link.className = "call";
-    link.href = "tel:" + phone.replace(/[^+0-9]/g, "");
-    link.textContent = "Call business";
-    contact.append(text, link);
-  } else {
-    contact.textContent = "Contact the Wi-Fi business for assistance.";
-  }
   const payPhone = String(data.payment_phone || phone || "").trim();
   if (payPhone) {
-    const payment = document.createElement("p");
-    payment.textContent = "Pay for your selected package to this business number: " + payPhone;
-    const payLink = document.createElement("a");
-    payLink.className = "call";
-    payLink.href = "tel:" + payPhone.replace(/[^+0-9]/g, "");
-    payLink.textContent = "Call / copy payment number";
-    contact.append(payment, payLink);
+    const p = document.createElement("p");
+    p.textContent = "Lipa kwa namba ya biashara: " + payPhone;
+    const link = document.createElement("a");
+    link.className = "call";
+    link.href = "tel:" + payPhone.replace(/[^+0-9]/g, "");
+    link.textContent = "Piga namba ya malipo";
+    contact.append(p, link);
+  } else {
+    const p = document.createElement("p");
+    p.textContent = "Namba ya malipo haijawekwa. Wasiliana na msimamizi.";
+    contact.append(p);
   }
   if (data.payment_instructions) {
     const instructions = document.createElement("p");
-    instructions.textContent = "Payment instructions: " + data.payment_instructions;
+    instructions.textContent = "Maelekezo: " + data.payment_instructions;
     contact.append(instructions);
+  }
+  if (phone && phone !== payPhone) {
+    const p = document.createElement("p");
+    p.textContent = "Msaada: " + phone;
+    contact.append(p);
   }
   if (!data.router_ready) {
     $("redeem-button").disabled = true;
-    showMessage("This hotspot's MikroTik router is not connected to EAM-WIFI yet. You can view packages and call the business, but voucher activation is not available yet.");
+    showMessage("Router ya MikroTik bado haijaunganishwa na EAM-WIFI. Vocha haziwezi kuwashwa kwa sasa.");
   } else if (!mac) {
     $("redeem-button").disabled = true;
-    showMessage("Open this page from the Wi-Fi login screen so the router can identify your device.");
+    showMessage("Fungua ukurasa huu kupitia ukurasa wa kuingia wa Wi-Fi ili router itambue kifaa chako.");
   } else if (!safeRouterLoginUrl()) {
     $("redeem-button").disabled = true;
-    showMessage("The router login link is missing or invalid. Reconnect to the Wi-Fi network and open its sign-in page again.");
+    showMessage("Kiungo cha kuingia cha router hakipo au si sahihi. Unganisha tena Wi-Fi na ufungue ukurasa wake wa kuingia.");
   }
-  const host = $("packages");
-  host.replaceChildren();
-  if (!data.packages?.length) {
-    host.textContent = "No packages are currently available.";
-    return;
-  }
-  data.packages.forEach((pkg) => {
-    const card = document.createElement("div");
-    card.className = "package";
-    const title = document.createElement("strong");
-    title.textContent = pkg.name;
-    const detail = document.createElement("div");
-    const duration = pkg.duration_seconds ? (pkg.duration_seconds / 3600).toFixed(1) + " hours" : "Duration set by provider";
-    const limits = [];
-    limits.push(pkg.session_mode === "wall_clock" ? "Wall-clock timer" : "Connected-time timer");
-    if (pkg.data_limit_bytes) limits.push((pkg.data_limit_bytes / 1024 ** 3).toFixed(2) + " GB data");
-    if (pkg.speed_down_kbps || pkg.speed_up_kbps) limits.push((Number(pkg.speed_down_kbps || 0) / 1000).toFixed(1) + " Mbps down / " + (Number(pkg.speed_up_kbps || 0) / 1000).toFixed(1) + " Mbps up");
-    if (pkg.max_devices) limits.push("Up to " + pkg.max_devices + " device(s)");
-    if (pkg.validity_seconds && pkg.session_mode !== "wall_clock") limits.push("Use within " + (pkg.validity_seconds / 86400).toFixed(1) + " days");
-    detail.textContent = (pkg.description ? pkg.description + " · " : "") + duration + " · " + limits.join(" · ");
-    const price = document.createElement("div");
-    price.className = "price";
-    price.textContent = money(pkg.price_tzs);
-    card.append(title, detail, price);
-    host.append(card);
-  });
+  renderPackages(data.packages);
 }
 $("redeem-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = $("redeem-button");
   const code = $("voucher").value.trim().toUpperCase();
   if (!mac) {
-    showMessage("Your router did not provide a device address. Please reconnect using the Wi-Fi login page.");
+    showMessage("Router haikutuma utambulisho wa kifaa. Unganisha kupitia ukurasa wa Wi-Fi.");
+    return;
+  }
+  if (selectedPackage && !code) {
+    showMessage("Ingiza vocha uliyopewa baada ya kulipia kifurushi.");
     return;
   }
   button.disabled = true;
-  button.textContent = "Checking voucher…";
+  button.textContent = "INATHIBITISHA…";
   showMessage("");
+  $("access-state").classList.remove("visible");
   try {
     const response = await fetch("/api/public/redeem", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ site, code, mac_address: mac })
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.ok) throw new Error(data.error || "Voucher could not be verified.");
-    showMessage("Voucher accepted. " + (data.message || "The router is activating your internet session."), "success");
+    if (!response.ok || !data.ok) throw new Error(data.error || "Vocha haijakubaliwa.");
+    showMessage("Vocha imekubaliwa. Router inaandaa muunganisho wako.", "success");
+    $("access-state").classList.add("visible");
+    $("access-message").textContent = data.message || "Ombi lako limetumwa kwa router. Subiri muunganisho uthibitishwe.";
     $("voucher").value = "";
     const loginTarget = safeRouterLoginUrl();
     const originalTarget = params.get("link-orig") || "http://neverssl.com/";
@@ -125,18 +154,17 @@ $("redeem-form").addEventListener("submit", async (event) => {
       }
       document.body.append(form);
       form.submit();
-    } else {
-      showMessage("Voucher accepted. If the router login does not open automatically, reconnect to this Wi-Fi and contact the business owner. " + (data.message || ""), "success");
     }
   } catch (error) {
     showMessage(error.message);
   } finally {
     button.disabled = false;
-    button.textContent = "Verify voucher";
+    button.textContent = "UNGANISHA INTERNET";
   }
 });
 loadPortal().catch((error) => {
-  $("business-name").textContent = "Wi-Fi unavailable";
+  $("business-name").textContent = "Wi-Fi haipatikani";
   $("packages").textContent = error.message;
-  $("business-contact").textContent = "Please contact the Wi-Fi business.";
+  $("business-contact").textContent = "Tafadhali wasiliana na msimamizi wa Wi-Fi.";
+  $("router-status").textContent = "Hali ya router haijulikani";
 });
