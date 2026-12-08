@@ -629,6 +629,19 @@ async function handleApi(request, env) {
     return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
   }
 
+  if (path === "/api/platform/admin/grant-router-trial" && request.method === "POST") {
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    if (!/^[0-9a-f-]{36}$/i.test(String(input.device_id || ""))) {
+      return json({ error: "A valid device_id is required." }, 400);
+    }
+    const upstream = await supabaseFetch(env, "/rest/v1/rpc/platform_admin_grant_router_trial", {
+      method: "POST",
+      body: JSON.stringify({ p_device_id: input.device_id })
+    }, token);
+    return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
+  }
+
   if (path === "/api/platform/admin/approve-router" && request.method === "POST") {
     let input;
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
