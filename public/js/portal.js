@@ -21,6 +21,11 @@ function formatDuration(seconds) {
   if (hours % 24 === 0) return (hours / 24) + " siku";
   return hours + " masaa";
 }
+function formatValidity(seconds) {
+  const days = Math.ceil(Math.max(0, Number(seconds || 0)) / 86400);
+  if (!days) return "Hakuna muda wa mwisho uliowekwa";
+  return "Mwisho ndani ya siku " + days + " tangu kuanza kutumia";
+}
 function safeRouterLoginUrl() {
   const raw = params.get("link-login-only") || "";
   try {
@@ -53,15 +58,18 @@ function renderPackages(packages) {
     const duration = document.createElement("span");
     duration.className = "duration";
     duration.textContent = pkg.name || formatDuration(pkg.duration_seconds);
+    const validity = document.createElement("span");
+    validity.className = "validity";
+    validity.textContent = formatValidity(pkg.validity_seconds);
     const selected = document.createElement("span");
     selected.className = "selected";
     selected.textContent = "UMECHAGUA / SELECTED";
-    card.append(price, duration, selected);
+    card.append(price, duration, validity, selected);
     card.addEventListener("click", () => {
       selectedPackage = pkg;
       host.querySelectorAll(".package").forEach((item) => item.setAttribute("aria-pressed", String(item === card)));
       $("selected-package-name").textContent = (pkg.name || formatDuration(pkg.duration_seconds)) + " · " + money(pkg.price_tzs);
-      $("selected-package-detail").textContent = "Muda wa kuunganishwa: " + formatDuration(pkg.duration_seconds) + ". Kifaa kimoja tu.";
+      $("selected-package-detail").textContent = "Muda wa matumizi: " + formatDuration(pkg.duration_seconds) + ". " + formatValidity(pkg.validity_seconds) + ". Likifika mwisho, vocha itafungwa hata kama muda umebaki. Kifaa kimoja tu.";
       $("package-selection").classList.add("visible");
     });
     host.append(card);
