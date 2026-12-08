@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import worker from "../src/index.js";
 
 test("health endpoint reports missing Supabase configuration as unhealthy", async () => {
@@ -425,3 +426,16 @@ test("router integration validation checks config without echoing credentials or
   assert.equal(body.saved, false);
   assert.equal(JSON.stringify(body).includes(secret), false);
 });
+
+
+test("one-router trial migration enforces one 14-day grant per business", async () => {
+  const sql = await readFile(new URL("../supabase/migrations/20261208133000_one_router_14_day_trial.sql", import.meta.url), "utf8");
+  assert.match(sql, /unique index if not exists router_subscriptions_one_trial_per_org_idx/i);
+  assert.match(sql, /v_started \+ interval '14 days'/i);
+  assert.match(sql, /private\.is_platform_admin\(\)/);
+  assert.match(sql, /trial_granted_by = auth\.uid\(\)/);
+  const authFunction = sql.slice(sql.indexOf("create or replace function private.authenticate_router_device"), sql.indexOf("-- Voucher sales remain available"));
+  assert.doesNotMatch(authFunction, /interval '5 minutes'/i);
+  assert.match(sql, /awaiting_super_admin_trial/);
+});
+
