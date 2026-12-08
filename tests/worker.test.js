@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import worker from "../src/index.js";
 
 test("health endpoint reports missing Supabase configuration as unhealthy", async () => {
@@ -144,6 +145,24 @@ test("additional router registration endpoint rejects unauthenticated requests",
     body: JSON.stringify({ organization_id: "00000000-0000-0000-0000-000000000001", site_name: "Branch 2", router_name: "Router 2" })
   }), {});
   assert.equal(response.status, 401);
+});
+
+test("Super Admin router trial grant endpoint rejects unauthenticated requests", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/platform/admin/grant-router-trial", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ device_id: "00000000-0000-0000-0000-000000000001" })
+  }), {});
+  assert.equal(response.status, 401);
+});
+
+test("Super Admin router trial grant endpoint validates router ID before database access", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/platform/admin/grant-router-trial", {
+    method: "POST", headers: { authorization: "Bearer test-user-token", "content-type": "application/json" },
+    body: JSON.stringify({ device_id: "not-a-uuid" })
+  }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.match(body.error, /device_id/);
 });
 
 test("Super Admin router approval endpoint rejects unauthenticated requests", async () => {
@@ -407,3 +426,16 @@ test("router integration validation checks config without echoing credentials or
   assert.equal(body.saved, false);
   assert.equal(JSON.stringify(body).includes(secret), false);
 });
+
+
+test("one-router trial migration enforces one 14-day grant per business", async () => {
+  const sql = await readFile(new URL("../supabase/migrations/20261208133000_one_router_14_day_trial.sql", import.meta.url), "utf8");
+  assert.match(sql, /unique index if not exists router_subscriptions_one_trial_per_org_idx/i);
+  assert.match(sql, /v_started \+ interval '14 days'/i);
+  assert.match(sql, /private\.is_platform_admin\(\)/);
+  assert.match(sql, /trial_granted_by = auth\.uid\(\)/);
+  const authFunction = sql.slice(sql.indexOf("create or replace function private.authenticate_router_device"), sql.indexOf("-- Voucher sales remain available"));
+  assert.doesNotMatch(authFunction, /interval '5 minutes'/i);
+  assert.match(sql, /awaiting_super_admin_trial/);
+});
+

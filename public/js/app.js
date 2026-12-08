@@ -283,7 +283,7 @@ function saveSession(value) {
 const PLATFORM_CONTACT_PHONE = "0613794448";
 const PLATFORM_LIPA_NUMBER = "653740570";
 const PLATFORM_LIPA_NAME = "ECKSON AMULIKE MWAMPAJA";
-function createRouterPaymentNotice(router) {
+function createRouterPaymentNotice(router, organizationRouters = []) {
   const raw = router.router_subscriptions;
   const sub = Array.isArray(raw) ? raw[0] : raw;
   const now = Date.now();
@@ -292,16 +292,38 @@ function createRouterPaymentNotice(router) {
   const trialExpiry = sub && sub.trial_expires_at ? new Date(sub.trial_expires_at).getTime() : 0;
   const trialStarted = Boolean(sub && sub.trial_started_at);
   const trialRunning = trialExpiry > now;
+  const paidExpired = Boolean(sub?.status === "active" && !paid);
+  const otherTrialRouter = organizationRouters.find((candidate) => {
+    if (candidate.id === router.id) return false;
+    const candidateRaw = candidate.router_subscriptions;
+    const candidateSub = Array.isArray(candidateRaw) ? candidateRaw[0] : candidateRaw;
+    return Boolean(candidateSub?.trial_started_at);
+  });
   const panel = document.createElement("div");
   panel.className = "router-payment-notice";
   panel.style.cssText = "margin:10px 0;padding:14px;border:1px solid #e4a63b;border-radius:12px;background:#fff8e8;color:#5c3b08";
   const heading = document.createElement("strong");
-  heading.textContent = trialRunning ? "Router trial is running · Jaribio linaendelea" : trialStarted ? "Trial ended · Muda wa majaribio umeisha" : "5-minute router test · Jaribio la dakika 5";
+  heading.textContent = trialRunning
+    ? "14-day router trial is running · Jaribio linaendelea"
+    : trialStarted
+      ? "Router trial ended · Muda wa majaribio umeisha"
+      : paidExpired
+        ? "Paid subscription expired · Usajili umeisha"
+        : otherTrialRouter
+          ? "Business trial already used · Jaribio la biashara limetumika"
+          : "Awaiting Super Admin approval · Inasubiri idhini";
   const detail = document.createElement("p");
-  detail.textContent = trialRunning ? "Una muda wa kujaribu muunganisho. Baada ya hapo router itafungwa mpaka malipo yathibitishwe." : trialStarted ? "Router imefungwa. Lipa TSh 7,500/= kupitia Airtel Lipa namba 653740570, jina ECKSON AMULIKE MWAMPAJA, kisha hifadhi TxID kwa uthibitisho." : "Dakika 5 za majaribio zitaanza router itakapounganishwa kwa mara ya kwanza. Baada ya hapo lipa TSh 7,500/= kwa router kupitia Airtel Lipa namba 653740570, jina ECKSON AMULIKE MWAMPAJA.";
-  const price = document.createElement("strong"); price.textContent = "LIPA TSh 7,500/= kwa router";
+  detail.textContent = trialRunning
+    ? "Router hii imeidhinishwa kwa siku 14. Muda ukiisha, lipia TSh 7,500 kwa mwezi ili kuendelea."
+    : trialStarted
+      ? "Siku 14 zimeisha. Lipia TSh 7,500/= kwa mwezi kupitia Airtel Lipa namba 653740570, jina ECKSON AMULIKE MWAMPAJA, kisha hifadhi TxID kwa uthibitisho."
+      : paidExpired
+        ? "Muda wa malipo ya router hii umeisha. Lipa TSh 7,500/= kwa mwezi na wasiliana na Super Admin kwa uthibitisho."
+        : otherTrialRouter
+          ? "Biashara hii tayari imetumia jaribio lake la siku 14 kwenye router nyingine. Router hii inahitaji usajili wa kawaida wa TSh 7,500/= kwa mwezi."
+          : "Router moja tu kwa kila biashara inaweza kupewa siku 14. Subiri Super Admin aidhinishe router hii kabla ya kuanza kuuza vocha.";
+  const price = document.createElement("strong"); price.textContent = "LIPA TSh 7,500/= kwa mwezi kwa router";
   const phone = document.createElement("p"); phone.textContent = "Airtel Lipa: " + PLATFORM_LIPA_NUMBER + " · Jina la mpokeaji: " + PLATFORM_LIPA_NAME + ". Hifadhi TxID kwa uthibitisho wa Super Admin.";
-
   const timer = document.createElement("small");
   if (trialRunning) { timer.dataset.trialExpires = String(trialExpiry); panel.append(heading, detail, timer, price, phone); }
   else panel.append(heading, detail, price, phone);
@@ -413,7 +435,7 @@ async function refreshRouterPaymentNotices() {
         const router = routers.find((item) => item.id === host.dataset.routerPaymentHost);
         if (!router) return;
         host.replaceChildren();
-        const notice = createRouterPaymentNotice(router);
+        const notice = createRouterPaymentNotice(router, routers);
         if (notice) { host.append(notice); host.hidden = false; } else host.hidden = true;
       });
     } catch (error) { /* Retain the last known payment notice when refresh fails. */ }
@@ -657,7 +679,7 @@ async function loadWorkspace() {
           const noticeHost = document.createElement("div");
           noticeHost.dataset.routerPaymentHost = router.id;
           noticeHost.dataset.organizationId = membership.organization_id;
-          const notice = createRouterPaymentNotice(router);
+          const notice = createRouterPaymentNotice(router, routers);
           if (notice) noticeHost.append(notice); else noticeHost.hidden = true;
           info.append(noticeHost);
         });
@@ -666,8 +688,9 @@ async function loadWorkspace() {
         const routerSubscriptions = routers.map((router) => {
           const raw = router.router_subscriptions;
           const sub = Array.isArray(raw) ? raw[0] : raw;
+          const trialActive = sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
           const state = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date()
-            ? "ACTIVE" : (sub?.status === "active" ? "EXPIRED" : String(sub?.status || "PENDING").toUpperCase());
+            ? "ACTIVE" : trialActive ? "TRIAL" : sub?.trial_started_at ? "TRIAL EXPIRED" : (sub?.status === "active" ? "EXPIRED" : String(sub?.status || "PENDING").toUpperCase());
           return `${router.name || "Router"}: ${state} · TSh 7,500/month`;
         });
         if (routerSubscriptions.length) {
@@ -689,7 +712,7 @@ async function loadWorkspace() {
           <label>Router brand<select name="router_vendor"><option value="mikrotik">MikroTik</option><option value="ubiquiti">Ubiquiti</option><option value="tp_link">TP-Link</option><option value="huawei">Huawei</option><option value="other">Other</option></select></label>
           <label>Router model<input name="router_model" maxlength="100" placeholder="Optional model"></label>
           <p class="muted small" data-compat-note role="status">MikroTik pilot: exact model and firmware testing required before automatic voucher activation.</p>
-          <div class="package-form-actions"><button class="primary" type="submit">Register router</button><small class="muted" data-feedback>Each router costs TSh 7,500 per month. A 5-minute test starts when the router first connects.</small></div>
+          <div class="package-form-actions"><button class="primary" type="submit">Register router</button><small class="muted" data-feedback>One router per business may receive a 14-day trial after Super Admin approval. Other routers cost TSh 7,500 per month.</small></div>
         `;
         addRouterButton.addEventListener("click", () => { addRouterForm.hidden = !addRouterForm.hidden; });
 
@@ -719,7 +742,7 @@ async function loadWorkspace() {
               router_vendor: form.router_vendor.value, router_model: form.router_model.value.trim(),
               integration_type: form.router_vendor.value === "mikrotik" ? "mikrotik_hotspot" : "other"
             }) });
-            feedback.textContent = `Router registered. Connect it to start the 5-minute test. After the test: TSh 7,500/month. Router ID: ${created.device_id}`;
+            feedback.textContent = `Router registered. Wait for Super Admin to grant the business's one 14-day trial to this or another router. Additional routers cost TSh 7,500/month. Router ID: ${created.device_id}`;
             addRouterForm.reset();
             await loadWorkspace();
           } catch (error) { feedback.textContent = error.message; submit.disabled = false; }
@@ -967,7 +990,7 @@ async function loadPlatformAccounts() {
       approve.disabled = account.status === "active";
       const message = document.createElement("small"); message.className="muted";
       approve.addEventListener("click",async()=>{
-        if(!window.confirm(`Approve ${account.name} as an EAM-WIFI business? There is no business registration fee. Each router costs TSh 7,500/month after its 5-minute test.`)) return;
+        if(!window.confirm(`Approve ${account.name} as an EAM-WIFI business? There is no business registration fee. One router may receive a 14-day trial after Super Admin approval; additional routers cost TSh 7,500/month.`)) return;
         approve.disabled=true; message.textContent="Approving business…";
         try {
           await api("/api/platform/admin/approve",{method:"POST",body:JSON.stringify({organization_id:account.id,payment_method:"other",payment_reference:null,months:1})});
@@ -1029,35 +1052,74 @@ async function loadPlatformRouters() {
       const site = Array.isArray(router.site) ? router.site[0] : router.site;
       const raw = router.router_subscriptions;
       const sub = Array.isArray(raw) ? raw[0] : raw;
+      const orgTrialRouter = routers.find((candidate) => {
+        if (candidate.organization_id !== router.organization_id) return false;
+        const candidateRaw = candidate.router_subscriptions;
+        const candidateSub = Array.isArray(candidateRaw) ? candidateRaw[0] : candidateRaw;
+        return Boolean(candidateSub?.trial_started_at);
+      });
+      const trialExpiry = sub?.trial_expires_at ? new Date(sub.trial_expires_at) : null;
+      const trialActive = Boolean(trialExpiry && trialExpiry > new Date());
+      const paidActive = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date();
       const name = document.createElement("strong"); name.textContent = `${org?.name || "Business"} — ${router.name || router.model || "Router"}`;
       const meta = document.createElement("small");
-      const status = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date() ? "ACTIVE" :
-        (sub?.status === "active" ? "EXPIRED" : String(sub?.status || "PENDING").toUpperCase());
-      const trialState = sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date()
-        ? " · TRIAL until " + new Date(sub.trial_expires_at).toLocaleTimeString()
-        : sub?.trial_started_at && status !== "ACTIVE" ? " · TRIAL EXPIRED" : "";
-      meta.textContent = `${site?.name || "No site"} · ${router.vendor || "Unknown brand"} · ${org?.contact_phone || "No phone"} · ${status}${trialState} · ${sub?.expires_at ? "Expires " + new Date(sub.expires_at).toLocaleDateString() : "Not yet approved"} · TSh 7,500/month`;
+      const status = paidActive ? "ACTIVE" : trialActive ? "TRIAL" : sub?.trial_started_at ? "TRIAL EXPIRED" : (sub?.status === "active" ? "EXPIRED" : String(sub?.status || "PENDING").toUpperCase());
+      const trialState = trialActive ? " · 14-day trial until " + trialExpiry.toLocaleString()
+        : sub?.trial_started_at ? " · 14-day trial already used" : "";
+      meta.textContent = `${site?.name || "No site"} · ${router.vendor || "Unknown brand"} · ${org?.contact_phone || "No phone"} · ${status}${trialState} · ${sub?.expires_at ? "Paid expiry " + new Date(sub.expires_at).toLocaleDateString() : "No paid term"} · TSh 7,500/month`;
       info.append(name, meta);
       const controls = document.createElement("div"); controls.className = "stack";
       const period = document.createElement("small"); period.textContent = "Billing period: 1 month · TSh 7,500 per router";
+      const trialMessage = document.createElement("small"); trialMessage.className = "muted";
+      const grantTrial = document.createElement("button"); grantTrial.type = "button"; grantTrial.className = "secondary";
+      const canGrantTrial = !orgTrialRouter && !paidActive && sub?.status === "pending" && !sub?.trial_started_at;
+      if (canGrantTrial) {
+        grantTrial.textContent = "Grant 14-day trial (one router only)";
+        grantTrial.addEventListener("click", async () => {
+          if (!window.confirm(`Grant the one 14-day router trial to ${router.name || "this router"} for ${org?.name || "this business"}? Other routers in this business will not receive a free trial.`)) return;
+          grantTrial.disabled = true; trialMessage.textContent = "Granting 14-day trial…";
+          try {
+            const result = await api("/api/platform/admin/grant-router-trial", {
+              method: "POST", body: JSON.stringify({ device_id: router.id })
+            });
+            trialMessage.textContent = "14-day trial granted until " + new Date(result.trial_expires_at).toLocaleString();
+            await loadPlatformRouters(); await loadPlatformHealth();
+          } catch (error) {
+            trialMessage.textContent = error.message;
+            grantTrial.disabled = false;
+          }
+        });
+        controls.append(grantTrial);
+      } else if (orgTrialRouter) {
+        const usedRaw = orgTrialRouter.router_subscriptions;
+        const usedSub = Array.isArray(usedRaw) ? usedRaw[0] : usedRaw;
+        trialMessage.textContent = orgTrialRouter.id === router.id
+          ? (trialActive ? "This router is using the business's only 14-day trial." : "This router has already used the business's only 14-day trial.")
+          : `This business's one 14-day trial was assigned to ${orgTrialRouter.name || "another router"}.`;
+        controls.append(trialMessage);
+      } else if (paidActive) {
+        trialMessage.textContent = "This router already has an active paid subscription.";
+        controls.append(trialMessage);
+      }
       const method = document.createElement("select");
       [["cash","Cash"],["mobile_money","Mobile money"],["bank_transfer","Bank transfer"],["other","Other"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;method.append(o);});
       const reference = document.createElement("input"); reference.placeholder="Payment reference (optional)"; reference.maxLength=120;
       const approve = document.createElement("button"); approve.type="button"; approve.className="secondary"; approve.textContent="Approve router payment";
       const message = document.createElement("small"); message.className="muted";
       approve.addEventListener("click",async()=>{
-        const n=1, total=7500;
         if(!window.confirm(`Confirm ${org?.name || "this business"} paid TSh 7,500 for this router for 1 month?`)) return;
         approve.disabled=true; message.textContent="Approving router subscription…";
         try {
           const result=await api("/api/platform/admin/approve-router",{method:"POST",body:JSON.stringify({
-            device_id:router.id,payment_method:method.value,payment_reference:reference.value.trim()||null,months:n
+            device_id:router.id,payment_method:method.value,payment_reference:reference.value.trim()||null,months:1
           })});
           message.textContent="Approved until "+new Date(result.expires_at).toLocaleString();
           await loadPlatformRouters(); await loadPlatformHealth();
         } catch(error){message.textContent=error.message;approve.disabled=false;}
       });
-      controls.append(period,method,reference,approve,message); card.append(info,controls); host.append(card);
+      controls.append(period,method,reference,approve,message);
+      if (trialMessage.textContent && !canGrantTrial && !orgTrialRouter && !paidActive) controls.append(trialMessage);
+      card.append(info,controls); host.append(card);
     });
   } catch(error) { host.textContent=error.message; }
 }
@@ -1334,21 +1396,25 @@ async function appendVoucherIssueControls(card, item, organizationId) {
     routerSelect.replaceChildren();
     const available = routers.filter((router) => {
       const raw = router.router_subscriptions; const sub = Array.isArray(raw) ? raw[0] : raw;
-      return sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date();
+      const paid = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date();
+      const trial = sub?.status !== "active" && sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
+      return Boolean(paid || trial);
     });
     if (!available.length) {
-      const option = document.createElement("option"); option.value = ""; option.textContent = "No router with an active subscription";
+      const option = document.createElement("option"); option.value = ""; option.textContent = "No router with an active subscription or approved trial";
       routerSelect.append(option);
-      message.textContent = "Voucher issuance is locked for this router until the Super Admin approves its TSh 7,500 monthly payment.";
+      message.textContent = "Voucher sales are locked until the Super Admin approves one 14-day router trial or the router's TSh 7,500 monthly payment.";
     } else {
       const prompt = document.createElement("option"); prompt.value = ""; prompt.textContent = "Choose router for this voucher"; routerSelect.append(prompt);
       available.forEach((router) => {
         const raw = router.site; const site = Array.isArray(raw) ? raw[0] : raw;
+        const rawSub = router.router_subscriptions; const sub = Array.isArray(rawSub) ? rawSub[0] : rawSub;
+        const trial = sub?.status !== "active" && sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
         const option = document.createElement("option"); option.value = router.id;
-        option.textContent = `${router.name || "Router"} · ${site?.name || "Hotspot"}`; routerSelect.append(option);
+        option.textContent = `${router.name || "Router"} · ${site?.name || "Hotspot"}${trial ? " · 14-day trial" : ""}`; routerSelect.append(option);
       });
       issue.disabled = false;
-      message.textContent = "Select the router this voucher belongs to. It cannot be redeemed on another router.";
+      message.textContent = "Select the router this voucher belongs to. Trial access is limited to the one approved router for this business.";
     }
   } catch (error) {
     const option = document.createElement("option"); option.value = ""; option.textContent = "Could not load routers";
@@ -1399,7 +1465,7 @@ $("business-form").addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify(values)
     });
-    setPlatformCallNotice($("business-message"), "Business registration is free and submitted. Connect the router to start its 5-minute test. After the test, pay TSh 7,500 for this router and contact the Super Admin for approval.");
+    setPlatformCallNotice($("business-message"), "Business registration is free and submitted. One router may receive a 14-day trial after Super Admin approval. Wait for approval before selling vouchers; additional routers cost TSh 7,500 per month.");
     $("business-message").style.color = "#26734d";
     event.currentTarget.reset();
     await loadWorkspace();
