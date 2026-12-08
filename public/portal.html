@@ -1,44 +1,83 @@
 <!doctype html>
-<html lang="en">
+<html lang="sw">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b33">
-  <title>Wi-Fi Access | EAM-WIFI</title>
+  <meta name="theme-color" content="#101c36">
+  <meta name="description" content="EAM-WIFI hotspot access and voucher portal">
+  <title>EAM-WIFI | Wi-Fi Access</title>
   <style>
-    *{box-sizing:border-box}body{margin:0;background:#f2f5fa;color:#17233d;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-    header{background:#101b33;color:#fff;padding:20px max(20px,calc((100% - 620px)/2));font-weight:800;letter-spacing:.04em}
-    main{width:min(620px,calc(100% - 28px));margin:28px auto}.card{background:#fff;border:1px solid #e0e6ef;border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 8px 28px #17233d0b}
-    h1{font-size:1.6rem;margin:0 0 8px}h2{font-size:1.1rem;margin:0 0 14px}.muted{color:#68758b;line-height:1.5}
-    .package{border:1px solid #e1e7f0;border-radius:10px;padding:13px;margin:9px 0}.package strong{display:block}.price{font-weight:800;color:#2149a5}
-    input{width:100%;padding:14px;border:1px solid #cbd5e3;border-radius:9px;font:inherit;margin:8px 0}
-    button{width:100%;padding:14px;border:0;border-radius:9px;background:#244db2;color:white;font-weight:800;font:inherit;cursor:pointer}
-    button:disabled{opacity:.6}.call{display:inline-block;margin-top:10px;padding:10px 14px;background:#eaf0ff;color:#2149a5;border-radius:8px;text-decoration:none;font-weight:700}
-    #message{min-height:24px;margin-top:12px;line-height:1.5}.error{color:#a33b32}.success{color:#26734d}footer{text-align:center;color:#8490a5;padding:18px;font-size:.8rem}
+    :root{color-scheme:light;--navy:#101c36;--blue:#2456c5;--ink:#18243b;--muted:#68758b;--line:#e2e8f2;--surface:#fff;--bg:#f3f6fb;--green:#17764d}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    .top{background:radial-gradient(circle at 85% 5%,#315ca4 0,transparent 34%),var(--navy);color:#fff;padding:22px 18px 34px}
+    .top-inner,main{width:min(680px,calc(100% - 28px));margin:auto}.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.06em;font-size:1.08rem}
+    .brand-mark{width:42px;height:42px;border-radius:14px;background:#294574;display:grid;place-items:center;font-size:1.3rem}
+    .lang{margin-left:auto;color:#dbe6ff;font-size:.82rem;letter-spacing:0}.lang select{margin-left:6px;padding:6px;border-radius:8px;border:1px solid #62789d;background:#1b2c4b;color:#fff}
+    .welcome{padding:26px 0 4px}.eyebrow{color:#a9c4ff;text-transform:uppercase;letter-spacing:.14em;font-size:.7rem;font-weight:800}
+    h1{font-size:clamp(1.7rem,6vw,2.35rem);line-height:1.1;margin:9px 0}.welcome p{color:#d4def1;line-height:1.55;margin:8px 0 0}
+    main{margin-top:-15px;position:relative;padding-bottom:26px}.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 10px 28px #14213b0b}
+    h2{font-size:1.08rem;margin:0 0 6px}.sub{font-size:.88rem;color:var(--muted);line-height:1.55;margin:0 0 15px}
+    .status{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--muted);margin-top:14px}.dot{width:8px;height:8px;border-radius:50%;background:#d39b35}.dot.online{background:#21a36b}
+    .packages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.package{appearance:none;text-align:left;background:#fff;border:1px solid var(--line);border-radius:13px;padding:14px;color:var(--ink);cursor:pointer;min-height:94px;transition:border-color .15s,background .15s,transform .15s}
+    .package:active{transform:scale(.985)}.package[aria-pressed=true]{border:2px solid var(--blue);background:#f3f6ff;padding:13px}
+    .package .price{font-weight:850;font-size:1.08rem;color:#2149a5}.package .duration{font-size:.82rem;color:var(--muted);margin-top:4px}.package .selected{display:none;color:var(--blue);font-size:.7rem;font-weight:800;margin-top:7px}.package[aria-pressed=true] .selected{display:block}
+    .selection{display:none;background:#eef3ff;border:1px solid #d8e3ff;border-radius:12px;padding:13px;margin-top:12px}.selection.visible{display:block}.selection strong{display:block}.selection p{font-size:.83rem;color:#52617b;margin:5px 0 0}
+    .contact{background:#f7f9fd;border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:12px;font-size:.88rem;line-height:1.55}.contact p{margin:4px 0}.call{display:inline-flex;margin-top:8px;color:#2149a5;text-decoration:none;font-weight:750}
+    label{display:block;font-size:.86rem;font-weight:700;margin-bottom:7px}input{width:100%;padding:15px;border:1px solid #cbd5e3;border-radius:11px;font:inherit;font-size:1rem;letter-spacing:.06em;text-transform:uppercase;background:#fff;color:var(--ink);outline:none}
+    input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2456c51c}button.primary{width:100%;border:0;border-radius:11px;padding:15px;background:var(--blue);color:#fff;font:inherit;font-weight:800;margin-top:11px;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
+    #message{min-height:22px;margin:12px 0 0;font-size:.87rem;line-height:1.5}.error{color:#a33b32}.success{color:var(--green)}
+    .hint{font-size:.78rem;color:var(--muted);line-height:1.55;margin:10px 0 0}.access-state{display:none;border:1px solid #bfe4d0;background:#effaf4;border-radius:13px;padding:14px;margin-top:14px}.access-state.visible{display:block}.access-state strong{color:#176b46}
+    footer{text-align:center;color:#8490a5;padding:6px 18px 28px;font-size:.78rem}
+    @media(max-width:390px){.packages{gap:8px}.package{padding:11px}.package[aria-pressed=true]{padding:10px}.card{padding:16px}}
   </style>
-  <script src="/js/portal.js" defer></script>
+  <script src="/js/portal.js?v=20261209-01" defer></script>
   <script src="/js/language.js?v=20261122-04" defer></script>
 </head>
 <body>
-  <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">EAM-WIFI <label style="font-weight:600;letter-spacing:0;font-size:.9rem">Language <select id="eam-language" style="padding:7px;border-radius:7px"><option value="en">English</option><option value="sw">Kiswahili</option></select></label></header>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">⌁</span><span>EAM-WIFI</span>
+        <label class="lang">Lugha / Language <select id="eam-language" aria-label="Choose language"><option value="sw">Kiswahili</option><option value="en">English</option></select></label>
+      </div>
+      <div class="welcome">
+        <div class="eyebrow">EAM VENTURES HOTSPOT</div>
+        <h1 id="business-name">Karibu EAM-WIFI</h1>
+        <p>Chagua kifurushi, lipia biashara, kisha tumia vocha kuunganisha intaneti yako.</p>
+        <div class="status"><span id="router-dot" class="dot"></span><span id="router-status">Tunakagua hali ya mtandao…</span></div>
+      </div>
+    </div>
+  </header>
   <main>
     <section class="card">
-      <h1 id="business-name">Wi-Fi access</h1>
-      <p class="muted">Choose a package, pay the business using its displayed payment number, receive a voucher from the owner, and enter it below. The router signs you in automatically when the hotspot redirects you here.</p>
-      <div id="business-contact" class="muted">Loading business contact…</div>
+      <h2>Chagua kifurushi chako</h2>
+      <p class="sub">Vifurushi vyote vya muda vinahesabu muda wa kuunganishwa tu. Ukikatisha Wi-Fi, muda unasimama na utaendelea ukirudi.</p>
+      <div id="packages" class="packages" aria-live="polite"><p class="sub">Inapakia vifurushi…</p></div>
+      <div id="package-selection" class="selection" aria-live="polite">
+        <strong id="selected-package-name"></strong>
+        <p id="selected-package-detail"></p>
+      </div>
+      <div id="business-contact" class="contact">
+        <p>Inapakia namba ya malipo na maelekezo…</p>
+      </div>
     </section>
     <section class="card">
-      <h2>Available packages</h2>
-      <div id="packages" class="muted">Loading packages…</div>
-    </section>
-    <section class="card">
-      <h2>Enter your voucher</h2>
+      <h2>Una vocha tayari?</h2>
+      <p class="sub">Ingiza namba ya vocha uliyopewa na msimamizi wa Wi-Fi.</p>
       <form id="redeem-form">
-        <label for="voucher">Voucher code</label>
+        <label for="voucher">Namba ya vocha / Voucher code</label>
         <input id="voucher" name="voucher" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="EW..." minlength="18" maxlength="26" required>
-        <button id="redeem-button" type="submit">Verify voucher</button>
+        <button id="redeem-button" class="primary" type="submit">UNGANISHA INTERNET</button>
       </form>
       <p id="message" role="status" aria-live="polite"></p>
+      <div id="access-state" class="access-state" aria-live="polite">
+        <strong>Vocha imekubaliwa</strong>
+        <p id="access-message" class="hint">Router inapokea ombi lako la kuunganisha. Tafadhali subiri.</p>
+      </div>
+      <p class="hint">Vocha moja ni ya kifaa kimoja tu. Usimpe mtu mwingine namba yako ya vocha.</p>
+    </section>
+    <section class="card">
+      <h2>Msaada / Help</h2>
+      <p id="help-copy" class="sub">Ukikwama, wasiliana na biashara kupitia namba iliyoonyeshwa hapo juu.</p>
     </section>
   </main>
   <footer>Powered by EAM-WIFI · EAM VENTURES</footer>
