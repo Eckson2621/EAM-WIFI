@@ -20,7 +20,7 @@
     .status{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--muted);margin-top:14px}.dot{width:8px;height:8px;border-radius:50%;background:#d39b35}.dot.online{background:#21a36b}
     .packages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.package{appearance:none;text-align:left;background:#fff;border:1px solid var(--line);border-radius:13px;padding:14px;color:var(--ink);cursor:pointer;min-height:94px;transition:border-color .15s,background .15s,transform .15s}
     .package:active{transform:scale(.985)}.package[aria-pressed=true]{border:2px solid var(--blue);background:#f3f6ff;padding:13px}
-    .package .price{font-weight:850;font-size:1.08rem;color:#2149a5}.package .duration{font-size:.82rem;color:var(--muted);margin-top:4px}.package .selected{display:none;color:var(--blue);font-size:.7rem;font-weight:800;margin-top:7px}.package[aria-pressed=true] .selected{display:block}
+    .package .price{font-weight:850;font-size:1.08rem;color:#2149a5}.package .duration{font-size:.82rem;color:var(--muted);margin-top:4px}.package .validity{display:block;font-size:.7rem;color:#8a5a19;margin-top:6px;line-height:1.35}.package .selected{display:none;color:var(--blue);font-size:.7rem;font-weight:800;margin-top:7px}.package[aria-pressed=true] .selected{display:block}
     .selection{display:none;background:#eef3ff;border:1px solid #d8e3ff;border-radius:12px;padding:13px;margin-top:12px}.selection.visible{display:block}.selection strong{display:block}.selection p{font-size:.83rem;color:#52617b;margin:5px 0 0}
     .contact{background:#f7f9fd;border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:12px;font-size:.88rem;line-height:1.55}.contact p{margin:4px 0}.call{display:inline-flex;margin-top:8px;color:#2149a5;text-decoration:none;font-weight:750}
     label{display:block;font-size:.86rem;font-weight:700;margin-bottom:7px}input{width:100%;padding:15px;border:1px solid #cbd5e3;border-radius:11px;font:inherit;font-size:1rem;letter-spacing:.06em;text-transform:uppercase;background:#fff;color:var(--ink);outline:none}
@@ -30,7 +30,7 @@
     footer{text-align:center;color:#8490a5;padding:6px 18px 28px;font-size:.78rem}
     @media(max-width:390px){.packages{gap:8px}.package{padding:11px}.package[aria-pressed=true]{padding:10px}.card{padding:16px}}
   </style>
-  <script src="/js/portal.js?v=20261209-01" defer></script>
+  <script src="/js/portal.js?v=20261209-02" defer></script>
   <script src="/js/language.js?v=20261122-04" defer></script>
 </head>
 <body>
@@ -50,7 +50,7 @@
   <main>
     <section class="card">
       <h2>Chagua kifurushi chako</h2>
-      <p class="sub">Vifurushi vyote vya muda vinahesabu muda wa kuunganishwa tu. Ukikatisha Wi-Fi, muda unasimama na utaendelea ukirudi.</p>
+      <p class="sub">Muda wa matumizi huhesabiwa kifaa kikiwa kimeunganishwa tu. Ukikata Wi-Fi, muda unasimama. Lakini kila kifurushi pia kina siku za mwisho zilizoonyeshwa hapa chini; zikifika, vocha itafungwa hata kama muda wa matumizi umebaki.</p>
       <div id="packages" class="packages" aria-live="polite"><p class="sub">Inapakia vifurushi…</p></div>
       <div id="package-selection" class="selection" aria-live="polite">
         <strong id="selected-package-name"></strong>
