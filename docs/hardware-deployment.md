@@ -1,75 +1,94 @@
-# EAM-WIFI reference hardware deployment
+# EAM-WIFI hardware deployment
 
-## Selected reference topology
+## Selected first-installation design
 
-This is the default design target for the first small outdoor hotspot installation:
+This is the equipment layout to use for the current TSh 500,000 first-site plan. It deliberately uses a separate MikroTik gateway and outdoor access point.
 
-- **Gateway / hotspot controller:** MikroTik hAP ax² (C52iG-5HaxD2HaxD), running RouterOS v7.
-- **Outdoor Wi-Fi radio:** TP-Link Omada EAP650-Outdoor (AX3000).
-- **Mode:** EAP650-Outdoor operates as an access point/bridge. MikroTik remains the single Hotspot gateway and source of truth for voucher authentication, time limits, data limits and session termination.
-- **Target coverage:** 50–100 metres from the outdoor AP in a suitable open installation. This is a design target, not a guaranteed radius. Walls, trees, interference, client phone antenna and legal transmit-power limits can reduce coverage. A site survey and real phone tests are required.
-- **Power:** use the EAP's supported PoE injector/switch and cable length/power arrangement from the current product manual. Protect outdoor cable runs and provide proper surge/lightning protection and grounding as required by local installation practice.
+- **Gateway / Hotspot controller:** MikroTik hEX **RB750Gr3**, running RouterOS v7 (the EAM-WIFI connector template requires RouterOS 7.13 or newer).
+- **Outdoor Wi-Fi access point:** TP-Link Omada **EAP225-Outdoor**. It is an AP/bridge only; it does not replace the MikroTik Hotspot gateway.
+- **Target:** start with a small outdoor service and test up to about 30 simultaneous client devices. This is a capacity target, not a guarantee. Real capacity and coverage depend on ISP bandwidth, device mix, interference, mounting height and the site layout.
+- **Important:** the RB750Gr3 has no built-in Wi-Fi. The EAP225-Outdoor supplies the customer Wi-Fi radio. Register and pair the MikroTik hEX in EAM-WIFI; do not register the EAP as a second router.
 
-## Logical wiring
+The RB750Gr3 provides five Gigabit Ethernet ports and RouterOS. Its PoE is **input only**; it is not a PoE power source for the EAP. The EAP225-Outdoor supports 802.3af PoE or 24 V passive PoE, but the correct power supply must match the exact EAP hardware revision and the unit supplied by the seller.
+
+## Wiring
 
 ```text
-ISP modem / ONT
-      |
-      | Ethernet
-      v
-MikroTik hAP ax² (WAN)
-MikroTik Hotspot + DHCP + firewall
-      |
-      | LAN / PoE injector or PoE switch (correct power standard)
-      v
-TP-Link EAP650-Outdoor (AP/bridge mode)
-      |
-      | 2.4 GHz / 5 GHz Wi-Fi
-      v
+ISP modem / ONT (LAN)
+        |
+        | Ethernet
+        v
+MikroTik hEX RB750Gr3
+  ether1 = WAN
+  customer LAN = Hotspot bridge
+        |
+        | Ethernet from customer LAN
+        v
+Compatible EAP PoE injector (LAN port)
+        |
+        | injector PoE port
+        v
+TP-Link EAP225-Outdoor (AP / bridge mode)
+        |
+        | 2.4 GHz + 5 GHz Wi-Fi
+        v
 Customer phones and laptops
 ```
 
-The EAP is not a second router and must not run a separate DHCP server or NAT for this hotspot. Keep customer traffic on the MikroTik-controlled hotspot network/VLAN. Do not connect the EAP's PoE port directly to a MikroTik port unless the power standard and port capability are confirmed; use the supplied/compatible injector or switch.
+The injector's **LAN** side connects to the MikroTik customer LAN; its **PoE** side connects to the EAP. Use the injector or PoE switch specified for the exact EAP hardware revision. Do not connect an EAP PoE input directly to a hEX port expecting the hEX to power it.
 
-## Voucher behavior
+Configure the MikroTik as the single gateway: WAN, NAT/firewall, customer DHCP and the Hotspot server belong on the MikroTik. Configure the EAP in AP/bridge mode with its own DHCP server and NAT disabled. Keep customer traffic on the MikroTik-controlled Hotspot network.
 
-Each Wi-Fi package maps to RouterOS Hotspot user/session attributes, for example:
+## Power, battery backup and cable checklist
 
-- Package price: payment/business ledger only; RouterOS does not infer price from the code.
-- Duration: RouterOS session timeout / limit.
-- Data allowance: RouterOS byte quota, when configured.
-- Speed: RouterOS rate limit / queue.
-- Device limit: enforced by the EAM-WIFI session policy and RouterOS user profile where supported.
+- Keep the normal MikroTik power adapter with the hEX. The hEX product package lists a 24 V, 0.38 A adapter.
+- Confirm whether the exact EAP225-Outdoor box includes the compatible PoE injector. If it does not, buy the correct 802.3af or 24 V passive PoE supply for that exact hardware revision.
+- Size the UPS/battery backup to power **all three loads together**: the ISP modem/ONT, the hEX power adapter and the EAP PoE injector. Do not assume a battery that powers only the MikroTik will keep Wi-Fi online.
+- Do not connect a bare battery directly to either device. Use the correct regulated power supply/UPS and have DC/AC wiring checked by a competent installer.
+- Use outdoor-rated, UV-resistant, solid-copper Ethernet cable (not copper-clad aluminium/CCA). Measure the actual run, leave service slack, protect connectors from water and use suitable mounting, surge protection and grounding for the installation.
+- Keep the hEX and PoE injector in a dry, ventilated and protected location. Mount the EAP outdoors with its supplied pole/wall kit and avoid placing it behind metal or inside a cabinet.
 
-EAM-WIFI must send the package's actual attributes to the router connector. A TSh 500 voucher is not automatically one hour: the business owner defines the package duration, speed and data allowance in EAM-WIFI, and the connector applies those values.
+A battery capacity or runtime cannot be specified safely until the exact modem, injector and UPS/battery models are known. The seller must confirm the EAP hardware version and included accessories before payment.
 
-## Implemented cloud-side integration foundation (physical validation pending)
+## EAM-WIFI software and connection boundary
 
-The current application includes authenticated owner pairing, hashed router credentials, router-initiated HTTPS heartbeat, event polling and acknowledgement, queued voucher redemption, and a RouterOS 7 agent template. Each router receives a five-minute trial beginning at its first successful heartbeat. After that, voucher redemption and normal router use require an individually approved TSh 7,500/month router subscription. Business registration itself has no platform fee. On trial expiry, the router event queue instructs the RouterOS agent to disconnect and remove EAM-WIFI hotspot users. Physical enforcement still requires a real-router test.
+The Cloudflare Worker and Supabase application already contain business onboarding, owner pairing, hashed router credentials, router-initiated HTTPS heartbeat, event polling/acknowledgement, package management, manual paid-voucher issuance and atomic voucher redemption.
 
-Remaining work before customer production use:
+The MikroTik RouterOS agent is still marked **pilot**. The hEX has not yet been physically paired or acceptance-tested. The EAP is only the access radio and has no separate EAM-WIFI connector.
 
-1. Validate on a physical MikroTik that the RouterOS agent receives the subscription-expiry cleanup events and disconnects/removes existing EAM-WIFI hotspot users.
-2. Pair each MikroTik using the owner dashboard and verify the token is never exposed in ordinary logs or support messages.
-3. Configure MikroTik Hotspot login redirect and walled garden so the captive portal is reachable before authentication. Validate the portal's MAC parameter and HTTPS redirect behavior on actual Android and iOS devices.
-4. Confirm event retries are idempotent and a failed RouterOS apply cannot result in a paid voucher being silently lost.
-5. Report connected-time usage, data counters and disconnection/expiry status back to EAM-WIFI.
-6. Run security tests, replay tests, duplicate-event tests, router-offline tests, reboot tests and real customer-session tests.
+- The MikroTik initiates outbound HTTPS to EAM-WIFI. No public inbound RouterOS API or Winbox port is required.
+- The Hotspot must already have working ISP/WAN, DNS, DHCP, NAT/firewall and a customer-facing Hotspot server before importing the agent.
+- Add `wifi.eckson.workers.dev` to the Hotspot walled garden.
+- Use `http-pap` for the external portal login form, or HTTPS login with a valid router certificate. A CHAP-only configuration will not accept the portal's plain username/password form.
+- Exclude Hotspot customer traffic from FastTrack where required so MikroTik simple-queue speed limits are actually enforced.
+- The dashboard's personalized installer contains a one-time router credential. Download it privately and never post it in chat, support messages, screenshots or GitHub.
+- Customer payments are currently confirmed manually by the business owner. EAM-WIFI does not automatically confirm M-Pesa, Airtel Money, Tigo Pesa or bank payments.
 
-## Safe rollout checklist
+Business registration is free and stays pending until Super Admin approval. Each physical router has its own five-minute trial beginning at its first successful heartbeat, then requires separate approval of its TSh 7,500 monthly router subscription. Router approval does not configure the customer's Wi-Fi or ISP connection.
 
-- [ ] Confirm exact hardware revisions and current vendor manuals before purchase.
-- [ ] Install RouterOS updates and secure the MikroTik admin account.
-- [ ] Keep router management on a private management LAN; disable WAN management.
-- [ ] Configure WAN, firewall, DHCP, Hotspot and customer isolation.
-- [ ] Configure EAP650-Outdoor in AP/bridge mode with DHCP/NAT disabled.
-- [ ] Confirm PoE voltage/standard and use suitable outdoor-rated cabling and protection.
-- [ ] Pair the router using the EAM-WIFI secure pairing workflow.
-- [ ] Confirm a test voucher creates a RouterOS user with the exact configured package limits.
-- [ ] Confirm session expiry disconnects the customer automatically.
-- [ ] Test captive portal pop-up and coverage at 50 m and 100 m with several phones.
-- [ ] Confirm router failure does not falsely mark a customer as online or lose a paid voucher.
+## Connection sequence when the equipment is ready
+
+1. Record the exact RB750Gr3 and EAP225 hardware revisions and update the MikroTik to a supported RouterOS v7 release.
+2. Connect the ISP modem to hEX ether1. Configure the WAN, firewall/NAT, DHCP and customer Hotspot bridge.
+3. Connect a hEX customer-LAN port to the PoE injector LAN port; connect the injector PoE port to the EAP. Set the EAP to AP/bridge mode.
+4. Configure the Hotspot login page to redirect to the business portal using the URL snippet shown by the EAM-WIFI owner dashboard. Preserve the site slug, client MAC, `link-login-only` and `link-orig` parameters.
+5. Add the EAM-WIFI hostname to the Hotspot walled garden and confirm the login method/certificate and FastTrack exclusions.
+6. In EAM-WIFI, register the RB750Gr3 as the MikroTik router, then use **Connect MikroTik router** to create and download the personalized installer.
+7. Import the script through Winbox/WebFig Files and RouterOS Terminal. Confirm the router becomes Online and its event queue is acknowledged.
+8. Issue a low-value test voucher, redeem it from a phone connected to the EAP, and confirm real internet access and the correct session limits.
+
+## Physical acceptance tests required before selling vouchers
+
+- Pairing survives a router reboot and a short ISP outage; stale routers are not shown as online.
+- A valid voucher creates the correct Hotspot user/profile and gives a phone internet access.
+- Wrong, expired, already-used, wrong-business and disabled-package vouchers are rejected.
+- Connected-time, wall-clock expiry, data cap, speed and shared-device limits behave as configured.
+- Expiry disconnects/removes the active Hotspot user; queued events are retried safely if the router is temporarily offline.
+- Test at progressively higher client counts up to the 30-device target and check real speed per user, latency and signal at the intended coverage points.
+- Disconnect mains power and verify that the selected battery/UPS keeps the modem, hEX and AP powered for the required business operating period.
+
+A cloud heartbeat, simulator or successful GitHub deployment is not proof that a customer can browse the internet. Do not describe the site as production-ready until the physical acceptance tests pass.
 
 ## Current status
 
-The cloud-side pairing, heartbeat, queue and acknowledgement foundation exists, and router subscription checks are enforced in Supabase. No physical router has yet been paired or tested. In particular, RouterOS access revocation after a router subscription expires, connected-time/data usage synchronization, captive-portal redirect behavior and real internet access remain unverified. No live 50–100 m coverage has been measured. Do not treat this as production-ready until the physical acceptance checklist passes.
+The latest checked GitHub deployment workflow and Center activity integration workflow both completed successfully. The Supabase project is active and the application schema has 24 public application tables with RLS enabled. At the latest database check, there were two Auth users but no registered businesses, routers, packages, vouchers, sales or router events. No physical router has yet been paired. The first real setup therefore still needs business registration/approval, device pairing and the physical acceptance tests above.
