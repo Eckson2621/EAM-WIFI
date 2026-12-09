@@ -71,6 +71,7 @@ function renderPackages(packages) {
       $("selected-package-name").textContent = (pkg.name || formatDuration(pkg.duration_seconds)) + " · " + money(pkg.price_tzs);
       $("selected-package-detail").textContent = "Muda wa matumizi: " + formatDuration(pkg.duration_seconds) + ". " + formatValidity(pkg.validity_seconds) + ". Likifika mwisho, vocha itafungwa hata kama muda umebaki. Kifaa kimoja tu.";
       $("package-selection").classList.add("visible");
+      $("request-card").hidden = false;
     });
     host.append(card);
   });
@@ -123,6 +124,22 @@ async function loadPortal() {
   }
   renderPackages(data.packages);
 }
+$("request-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("request-button"), phone = $("request-phone").value.trim(), message = $("request-message");
+  if (!selectedPackage) { message.textContent = "Chagua kifurushi kwanza."; return; }
+  if (!/^\+?[0-9 ()-]{9,24}$/.test(phone)) { message.textContent = "Weka namba sahihi ya simu."; return; }
+  button.disabled = true; button.textContent = "INATUMA OMBI…"; message.textContent = "";
+  try {
+    const response = await fetch("/api/public/voucher-request", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ site, package_id: selectedPackage.id, phone }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || "Ombi halijatumwa. Jaribu tena.");
+    message.className = "success"; message.textContent = data.message || "Ombi limepokelewa. Subiri vocha kutoka kwa msimamizi.";
+    $("request-phone").value = "";
+  } catch (error) { message.className = "error"; message.textContent = error.message; }
+  finally { button.disabled = false; button.textContent = "OMBA VOCHA"; }
+});
+
 $("redeem-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = $("redeem-button");
