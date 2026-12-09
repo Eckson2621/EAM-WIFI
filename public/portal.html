@@ -60,6 +60,16 @@
         <p>Inapakia namba ya malipo na maelekezo…</p>
       </div>
     </section>
+    <section id="request-card" class="card" hidden>
+      <h2>Omba vocha / Request a voucher</h2>
+      <p class="sub">Chagua kifurushi hapo juu, weka namba yako ya simu, kisha tuma ombi. Msimamizi atakutumia vocha baada ya kuthibitisha malipo.</p>
+      <form id="request-form">
+        <label for="request-phone">Namba yako ya simu</label>
+        <input id="request-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" minlength="9" maxlength="24" placeholder="07XXXXXXXX au +255..." required>
+        <button id="request-button" class="primary" type="submit">OMBA VOCHA</button>
+      </form>
+      <p id="request-message" role="status" aria-live="polite"></p>
+    </section>
     <section class="card">
       <h2>Una vocha tayari?</h2>
       <p class="sub">Ingiza namba ya vocha uliyopewa na msimamizi wa Wi-Fi.</p>
