@@ -1180,6 +1180,47 @@ async function loadPackages(organizationId, role = "operator") {
     }
 
     if (canManage) {
+      const requestsCard = document.createElement("section"); requestsCard.className = "package-manager stack";
+      const requestsHeading = document.createElement("div");
+      requestsHeading.innerHTML = "<h3>Customer voucher requests · Maombi ya vocha</h3><p class='muted small'>Thibitisha malipo kwanza. Toa vocha kwenye sehemu ya mauzo ya kifurushi hapa chini, kisha weka ombi kuwa limeshughulikiwa.</p>";
+      const requestsRefresh = document.createElement("button"); requestsRefresh.type = "button"; requestsRefresh.className = "secondary"; requestsRefresh.textContent = "Refresh requests · Sasisha";
+      const requestsList = document.createElement("div"); requestsList.className = "stack";
+      const renderRequests = async () => {
+        requestsRefresh.disabled = true; requestsList.textContent = "Loading requests…";
+        try {
+          const rows = await api("/api/voucher-requests?organization_id=" + encodeURIComponent(organizationId));
+          requestsList.replaceChildren();
+          if (!Array.isArray(rows) || !rows.length) { requestsList.textContent = "Hakuna maombi ya vocha kwa sasa."; return; }
+          rows.forEach((request) => {
+            const item = document.createElement("div"); item.className = "item";
+            const info = document.createElement("div"), title = document.createElement("strong"), detail = document.createElement("small");
+            title.textContent = request.phone + " · " + request.package_name;
+            detail.textContent = "TSh " + Number(request.amount_tzs || 0).toLocaleString() + " · " + new Date(request.created_at).toLocaleString() + " · " + request.status;
+            info.append(title, detail); item.append(info);
+            if (request.status === "pending") {
+              const actions = document.createElement("div"); actions.className = "package-actions";
+              for (const [status,label] of [["approved","Mark handled · Nimempa vocha"],["rejected","Reject · Kataa"]]) {
+                const action = document.createElement("button"); action.type = "button"; action.className = status === "approved" ? "primary" : "secondary"; action.textContent = label;
+                action.addEventListener("click", async () => {
+                  action.disabled = true;
+                  try { await api("/api/voucher-requests", { method: "POST", body: JSON.stringify({ organization_id: organizationId, request_id: request.id, status }) }); await renderRequests(); }
+                  catch (error) { detail.textContent = error.message; action.disabled = false; }
+                });
+                actions.append(action);
+              }
+              item.append(actions);
+            }
+            requestsList.append(item);
+          });
+        } catch (error) { requestsList.textContent = "Could not load requests: " + error.message; }
+        finally { requestsRefresh.disabled = false; }
+      };
+      requestsRefresh.addEventListener("click", renderRequests);
+      requestsHeading.append(requestsRefresh); requestsCard.append(requestsHeading, requestsList); host.append(requestsCard);
+      void renderRequests();
+    }
+
+    if (canManage) {
       const manager = document.createElement("section");
       manager.className = "package-manager stack";
       const heading = document.createElement("div");
