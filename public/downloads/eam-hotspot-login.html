@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>Connecting to EAM-WIFI</title>
+</head>
+<body>
+  <p>Connecting to EAM-WIFI portal…</p>
+  <script>
+    (function () {
+      const portal = new URL("https://wifi.eckson.workers.dev/portal");
+      portal.searchParams.set("site", "eam-ventures-22b88e44");
+      portal.searchParams.set("mac", "$(mac)");
+      portal.searchParams.set("link-login-only", "$(link-login-only)");
+      portal.searchParams.set("link-orig", "$(link-orig)");
+      window.location.replace(portal.toString());
+    })();
+  </script>
+  <noscript>Please enable JavaScript to open the EAM-WIFI voucher portal.</noscript>
+</body>
+</html>
