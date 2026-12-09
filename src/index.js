@@ -241,6 +241,17 @@ async function handleApi(request, env) {
     return json(data);
   }
 
+  if (path === "/api/public/voucher-request" && request.method === "POST") {
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    const slug = String(input.site || ""), packageId = String(input.package_id || ""), phone = String(input.phone || "").trim();
+    if (!/^[a-z0-9-]{3,80}$/.test(slug)) return json({ error: "A valid Wi-Fi site is required." }, 400);
+    if (!/^[0-9a-f-]{36}$/i.test(packageId)) return json({ error: "Chagua kifurushi sahihi." }, 400);
+    if (!/^\+?[0-9 ()-]{9,24}$/.test(phone)) return json({ error: "Weka namba sahihi ya simu." }, 400);
+    const upstream = await supabaseFetch(env, "/rest/v1/rpc/submit_public_voucher_request", { method: "POST", body: JSON.stringify({ p_slug: slug, p_package_id: packageId, p_phone: phone }) });
+    return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
+  }
+
   if (path === "/api/public/redeem" && request.method === "POST") {
     let input;
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
@@ -340,6 +351,21 @@ async function handleApi(request, env) {
     const upstream = await supabaseFetch(env, "/rest/v1/rpc/create_additional_router", {
       method: "POST", body: JSON.stringify(payload)
     }, token);
+    return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
+  }
+
+  if (path === "/api/voucher-requests" && ["GET", "POST"].includes(request.method)) {
+    if (request.method === "GET") {
+      const organizationId = String(url.searchParams.get("organization_id") || "");
+      if (!/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "A valid organization_id is required." }, 400);
+      const upstream = await supabaseFetch(env, "/rest/v1/rpc/list_customer_voucher_requests", { method: "POST", body: JSON.stringify({ p_organization_id: organizationId }) }, token);
+      return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
+    }
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    const organizationId = String(input.organization_id || ""), requestId = String(input.request_id || ""), status = String(input.status || "");
+    if (!/^[0-9a-f-]{36}$/i.test(organizationId) || !/^[0-9a-f-]{36}$/i.test(requestId) || !["approved","rejected"].includes(status)) return json({ error: "Valid organization, request and status are required." }, 400);
+    const upstream = await supabaseFetch(env, "/rest/v1/rpc/update_customer_voucher_request", { method: "POST", body: JSON.stringify({ p_organization_id: organizationId, p_request_id: requestId, p_status: status }) }, token);
     return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
   }
 
