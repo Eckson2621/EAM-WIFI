@@ -213,7 +213,7 @@ test("Authenticator MFA endpoints proxy Supabase factors, challenge and six-digi
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), method: options.method, body: options.body, headers: new Headers(options.headers || {}) });
-    if (String(url).includes("/rest/v1/auth/factors?")) return new Response(JSON.stringify([{ id: "00000000-0000-0000-0000-000000000001", factor_type: "totp", status: "verified" }]), { status: 200 });
+    if (String(url).endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "user-id", factors: [{ id: "00000000-0000-0000-0000-000000000001", factor_type: "totp", status: "verified" }] }), { status: 200 });
     if (String(url).endsWith("/challenge")) return new Response(JSON.stringify({ id: "00000000-0000-0000-0000-000000000002" }), { status: 200 });
     if (String(url).endsWith("/verify")) return new Response(JSON.stringify({ access_token: "aal2-session" }), { status: 200 });
     return new Response("{}", { status: 200 });
@@ -226,7 +226,7 @@ test("Authenticator MFA endpoints proxy Supabase factors, challenge and six-digi
     const factors = await worker.fetch(new Request("https://example.test/api/auth/mfa/factors", { headers }), env);
     assert.equal(factors.status, 200);
     assert.equal(calls[0].headers.get("authorization"), `Bearer ${token}`);
-    assert.match(calls[0].url, /\/rest\/v1\/auth\/factors\?select=id,factor_type,status$/);
+    assert.match(calls[0].url, /\/auth\/v1\/user$/);
     assert.deepEqual((await factors.json()).totp.map((factor) => factor.id), [factorId]);
     const challenge = await worker.fetch(new Request(`https://example.test/api/auth/mfa/factors/${factorId}/challenge`, { method: "POST", headers, body: "{}" }), env);
     assert.equal(challenge.status, 200);
