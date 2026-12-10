@@ -83,6 +83,17 @@
         <label>Password<div style="position:relative"><input id="password" type="password" minlength="8" autocomplete="current-password" required style="padding-right:52px"><button type="button" aria-label="Show password" title="Show password" onclick="const p=document.getElementById('password');const show=p.type==='password';p.type=show?'text':'password';this.textContent=show?'🙈':'👁';this.setAttribute('aria-label',show?'Hide password':'Show password');this.title=show?'Hide password':'Show password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px 8px;background:transparent;color:#334155;border:0;box-shadow:none;font-size:18px;line-height:1;min-width:36px">👁</button></div></label>
         <button id="submit-auth" class="primary" type="submit">Sign in</button>
       </form>
+      <section id="mfa-panel" class="form-note hidden" aria-labelledby="mfa-title">
+        <h3 id="mfa-title">Authenticator verification · Uthibitisho</h3>
+        <p>Super Admin login requires the six-digit code from your enrolled Authenticator app.</p>
+        <form id="mfa-form">
+          <label for="mfa-code">Six-digit code · Namba sita</label>
+          <input id="mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+          <button id="mfa-verify" class="primary" type="submit">Verify and open Super Admin</button>
+          <button id="mfa-cancel" class="secondary" type="button">Cancel sign-in</button>
+        </form>
+        <p id="mfa-message" class="message" role="status"></p>
+      </section>
       <p id="auth-message" class="message" role="status"></p>
     </section>
 
