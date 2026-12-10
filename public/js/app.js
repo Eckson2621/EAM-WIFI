@@ -638,8 +638,8 @@ async function loadWorkspace() {
             '# EAM-WIFI starter: OLAX MT30 LAN -> MikroTik hEX ether1 (WAN)',
             '# OLAX must already have a working SIM, data bundle and mobile internet.',
             '# Existing LAN bridge, DHCP server and Hotspot are deliberately not reset.',
-            ':if ([:len [/ip dhcp-client find where interface="ether1"]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" }',
-            ':if ([:len [/ip firewall nat find where comment="EAM-WIFI WAN NAT"]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
+            ':if ([:len [/ip dhcp-client find where interface=ether1]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" } else={ /ip dhcp-client set [find where interface=ether1] add-default-route=yes use-peer-dns=no disabled=no }',
+            ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
             '/ip dns set servers=1.1.1.1,8.8.8.8 allow-remote-requests=yes',
             '# EAM-WIFI heartbeat/event agent follows'
           ].join("\n");
@@ -693,7 +693,37 @@ window.location.replace(portal.toString());
             try { await navigator.clipboard.writeText(gardenCode.value); copyGarden.textContent = "Copied"; }
             catch { gardenCode.focus(); gardenCode.select(); copyGarden.textContent = "Select and copy command"; }
           });
-          setupPanel.append(title, warning, command, copy, details, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden);
+          const apTitle = document.createElement("strong");
+          apTitle.textContent = "TP-Link EAP110-Outdoor · Wi-Fi settings";
+          const apIntro = document.createElement("p");
+          apIntro.textContent = "The EAP110 is configured locally, not through the EAM-WIFI cloud. Connect it to a MikroTik LAN port through its compatible PoE injector. Open the EAP's local management page, choose Access Point mode, set the Wi-Fi name and password below, and keep DHCP/NAT disabled on the EAP.";
+          const ssidLabel = document.createElement("label");
+          ssidLabel.textContent = "Wi-Fi name (SSID)";
+          const ssidInput = document.createElement("input");
+          ssidInput.type = "text"; ssidInput.maxLength = 32; ssidInput.placeholder = "e.g. EAM VENTURES WiFi";
+          ssidLabel.append(ssidInput);
+          const wifiPasswordLabel = document.createElement("label");
+          wifiPasswordLabel.textContent = "Wi-Fi password";
+          const wifiPasswordInput = document.createElement("input");
+          wifiPasswordInput.type = "password"; wifiPasswordInput.minLength = 8; wifiPasswordInput.maxLength = 63; wifiPasswordInput.placeholder = "At least 8 characters";
+          wifiPasswordLabel.append(wifiPasswordInput);
+          const apNote = document.createElement("p");
+          apNote.className = "muted small";
+          apNote.textContent = "These fields are only a local checklist for you. The password is not uploaded to EAM-WIFI and is not pushed automatically to the EAP110.";
+          const apCopy = document.createElement("button");
+          apCopy.type = "button"; apCopy.className = "secondary"; apCopy.textContent = "Copy EAP110 setup details";
+          apCopy.addEventListener("click", async () => {
+            if (!ssidInput.value.trim() || wifiPasswordInput.value.length < 8) {
+              apNote.textContent = "Enter a Wi-Fi name and a password of at least 8 characters first.";
+              return;
+            }
+            const text = "TP-Link EAP110-Outdoor setup\\nMode: Access Point\\nSSID: " + ssidInput.value.trim() + "\\nWi-Fi password: " + wifiPasswordInput.value + "\\nDHCP server: Disabled\\nNAT/router mode: Disabled\\nConnection: MikroTik LAN via compatible PoE injector";
+            try { await navigator.clipboard.writeText(text); apNote.textContent = "Copied. Paste/use these details in the EAP110 local setup page. The password stays in this browser action only."; }
+            catch { apNote.textContent = "Clipboard unavailable. Keep these details and enter them manually in the EAP110 local setup page."; }
+          });
+          const finalCheck = document.createElement("p");
+          finalCheck.textContent = "Final test: connect a phone to the new Wi-Fi, confirm it receives a 192.168.88.x address, then open the EAM-WIFI customer portal. If there is no internet, test the OLAX first and then MikroTik /ping 1.1.1.1.";
+          setupPanel.append(title, warning, command, copy, details, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden, apTitle, apIntro, ssidLabel, wifiPasswordLabel, apNote, apCopy, finalCheck);
           pairButton.textContent = "Generate a new pairing token";
         } catch (error) {
           setupPanel.textContent = "Pairing failed: " + error.message;
