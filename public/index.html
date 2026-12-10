@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b33">
   <title>EAM-WIFI | Hotspot Management</title>
   <link rel="stylesheet" href="/css/style.css?v=20261125-01">
-  <script src="/js/app.js?v=20261210-03" defer></script>
+  <script src="/js/app.js?v=20261210-04" defer></script>
   <script src="/js/language.js?v=20261125-02" defer></script>
   <script src="/js/chat.js?v=20261125-02" defer></script>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -128,7 +128,7 @@
         <label>Router API port (optional)<input name="api_port" type="number" min="1" max="65535" placeholder="8729"></label>
         <div class="form-note">
           <strong>Selected reference equipment · Vifaa vilivyochaguliwa</strong>
-          <p>Use MikroTik hEX RB750Gr3 as the single Hotspot gateway and TP-Link Omada EAP225-Outdoor as the separate Wi-Fi access point in AP/bridge mode. The EAP is not registered as a second router. Connect it through its compatible PoE injector; the hEX does not provide PoE output. Confirm the EAP hardware version and injector in the box. Actual coverage and support for about 30 simultaneous devices must be tested at the site.</p>
+          <p>Use OLAX MT30 as the internet source, MikroTik hEX RB750Gr3 as the only Hotspot gateway, and TP-Link EAP110-Outdoor as a Wi-Fi access point in AP/bridge mode. Register only the MikroTik in EAM-WIFI; do not register the EAP as a second router. Connect OLAX LAN to MikroTik ether1 (WAN). Connect the EAP to a MikroTik LAN port through its compatible PoE injector; the hEX does not power the EAP. The one-paste setup code prepares WAN DHCP/NAT/DNS and installs the EAM-WIFI agent, but leaves existing LAN DHCP and Hotspot settings untouched. Set the EAP SSID/password in its local setup page; EAM-WIFI does not yet manage the EAP remotely. Confirm the injector/hardware version and test coverage at the site.</p>
         </div>
         <div class="form-note">
           <strong>Security notice</strong>
