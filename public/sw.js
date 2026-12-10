@@ -1,6 +1,6 @@
 /* Per-device, user-approved PWA version pinning. Bump CACHE_NAME for every release. */
 const CACHE_NAME="eam-wifi-pwa-shell-v17";
-/* One-time compatibility refresh: replace all shells through v15 that may retain the retired Authenticator screen. */
+/* One-time security refresh: force v16 shells onto the Authenticator-protected Super Admin login. */
 const FORCE_UPDATE_FROM_VERSION=16;
 let forcedCompatibilityUpdate=false;
 const CACHE_PREFIX="eam-wifi-pwa-shell-";
