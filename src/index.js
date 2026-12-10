@@ -179,6 +179,24 @@ async function handleApi(request, env) {
     return proxyAuth(request, env, "/auth/v1/signup", "signup");
   }
   if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password", "login");
+  if (path === "/api/auth/mfa/factors" && request.method === "GET") {
+    return proxyAuthenticatedAuth(request, env, "/auth/v1/factors");
+  }
+  const mfaRoute = path.match(/^\/api\/auth\/mfa\/factors\/([0-9a-f-]{36})\/(challenge|verify)$/i);
+  if (mfaRoute && request.method === "POST") {
+    const [, factorId, action] = mfaRoute;
+    if (action === "challenge") {
+      return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}/challenge`, {});
+    }
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    const challengeId = String(input.challenge_id || "");
+    const code = String(input.code || "").replace(/\s/g, "");
+    if (!/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(code)) {
+      return json({ error: "A valid challenge ID and six-digit authenticator code are required." }, 400);
+    }
+    return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}/verify`, { challenge_id: challengeId, code });
+  }
   if (path === "/api/auth/logout" && request.method === "POST") {
     const token = getToken(request);
     if (!token) return json({ error: "Authentication required." }, 401);
