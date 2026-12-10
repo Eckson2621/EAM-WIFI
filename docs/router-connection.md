@@ -24,15 +24,11 @@ A router LAN address such as `192.168.88.1` is private and cannot be reached dir
 5. The Worker authenticates the router by credential hash, queues events and accepts authenticated acknowledgements.
 6. After first successful pairing, the database renews the device credential for one year. A fresh pairing can rotate/revoke a credential.
 
-The owner dashboard returns a personalized installer containing the one-time token. Keep that installer private: it contains the router credential. Do not paste it into support messages, screenshots or GitHub.
+The owner dashboard returns a personalized RouterOS script containing a one-time token. Keep the script private: it contains the router credential. Do not paste it into support messages, screenshots or GitHub.
 
 ## MikroTik RouterOS connector
 
-The connector template is stored at `public/downloads/eam-wifi-agent-template.rsc`; the Worker personalizes it for each owner pairing. The configured file is downloaded from the owner dashboard, uploaded through Winbox/WebFig Files, then imported with:
-
-```routeros
-/import file-name=eam-wifi-agent.rsc
-```
+The connector template is stored at `public/downloads/eam-wifi-agent-template.rsc`; the Worker personalizes it for each owner pairing. In EAM-WIFI, choose the registered MikroTik, tap Connect, copy the private script, open WebFig → Terminal and paste the complete script once. This removes the previous download → Files upload → `/import` sequence. The router must already have outbound internet and the Hotspot prerequisites below.
 
 The script is designed for RouterOS 7.13+ and:
 - Sends outbound HTTPS heartbeat to `https://wifi.eckson.workers.dev/api/router/heartbeat`.
@@ -46,7 +42,7 @@ Allow DNS and outbound TCP 443 from the router. MikroTik Hotspot is the first su
 
 ## What the connector does not configure
 
-The router must already have a working WAN/ISP internet connection, DNS, DHCP and a HotSpot server on the customer-facing bridge/interface. The connector does not configure the ISP uplink, Wi-Fi radio, DHCP pool, NAT or create the HotSpot server.
+The router must already have a working WAN/ISP internet connection, DNS, DHCP and a HotSpot server on the customer-facing bridge/interface. The connector does not configure the ISP uplink, Wi-Fi radio, DHCP pool, NAT or create the HotSpot server. For the current pilot hardware, use MikroTik hEX RB750Gr3 as the only router and TP-Link EAP110-Outdoor as an AP/bridge; OLAX MT30 is the ISP uplink.
 
 Before allowing customer use:
 - Add the EAM-WIFI hostname to the HotSpot walled garden so unauthenticated clients can reach the HTTPS portal.
