@@ -247,6 +247,13 @@ test("platform admin authorization requires an AAL2 Authenticator session", asyn
   assert.match(sql, /is_active\s*=\s*true/i);
 });
 
+test("Authenticator security release forces pinned v16 PWA shells to v17", async () => {
+  const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v17"/);
+  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=16/);
+  assert.match(sw, /cacheVersion\(CACHE_NAME\)===17/);
+});
+
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
   const originalFetch = globalThis.fetch;
   let capturedUrl = "";
