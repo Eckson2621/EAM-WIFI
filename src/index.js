@@ -180,7 +180,17 @@ async function handleApi(request, env) {
   }
   if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password", "login");
   if (path === "/api/auth/mfa/factors" && request.method === "GET") {
-    return proxyAuthenticatedAuth(request, env, "/auth/v1/factors");
+    const token = getToken(request);
+    if (!token) return json({ error: "Authentication required." }, 401);
+    // Supabase Auth's /auth/v1/factors route is enrollment-only (POST).
+    // List enrolled factors through the documented Auth schema REST endpoint.
+    const upstream = await supabaseFetch(env, "/rest/v1/auth/factors?select=id,factor_type,status", { method: "GET" }, token);
+    const responseText = await upstream.text();
+    if (!upstream.ok) return new Response(responseText, { status: upstream.status, headers: JSON_HEADERS });
+    let listed;
+    try { listed = JSON.parse(responseText); } catch { return json({ error: "Supabase returned an invalid MFA factor list." }, 502); }
+    const all = Array.isArray(listed) ? listed : [];
+    return json({ all, totp: all.filter((factor) => factor.factor_type === "totp" && factor.status === "verified") });
   }
   const mfaRoute = path.match(/^\/api\/auth\/mfa\/factors\/([0-9a-f-]{36})\/(challenge|verify)$/i);
   if (mfaRoute && request.method === "POST") {
