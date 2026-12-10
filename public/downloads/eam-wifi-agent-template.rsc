@@ -81,9 +81,13 @@
           /ip hotspot user profile set $profileId rate-limit=($up . "k/" . $down . "k")
         }
         :local userId [/ip hotspot user find where name=$username]
+        :local alreadyApplied false
         :if ([:len $userId] > 0) do={
           :if ([/ip hotspot user get $userId comment] != ("EAM-WIFI:" . $sessionId)) do={ :error "Voucher username collision; refusing to overwrite another session" }
+          :set alreadyApplied true
         }
+        # A retry after a lost acknowledgement must never reset consumed uptime or data.
+        :if (!$alreadyApplied) do={
         :if ($mode = "connected_time") do={
           :if ($dataLimit > 0) do={
             :if ([:len $userId] = 0) do={
@@ -118,7 +122,8 @@
         } else={
           /ip hotspot user set [find where name=$username] !mac-address
         }
-        :set resultPayload {"username"=$username;"profile"=$profileName;"applied"=true}
+        }
+        :set resultPayload {"username"=$username;"profile"=$profileName;"applied"=true;"already_applied"=$alreadyApplied}
       } else={
         :if ($eventType = "session_expiry_requested") do={
           :local username ($payload->"username")
