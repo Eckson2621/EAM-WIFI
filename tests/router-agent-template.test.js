@@ -28,6 +28,10 @@ test("owner pairing UI builds one-paste OLAX WAN bootstrap and keeps EAP passwor
   assert.match(app, /ip dhcp-client add interface=ether1/);
   assert.match(app, /EAM-WIFI WAN NAT/);
   assert.match(app, /ip hotspot walled-garden add dst-host=/);
+  assert.match(app, /ip dns get servers/);
+  assert.match(app, /preserves existing DNS servers/);
+  assert.match(app, /Copy ONE MikroTik command/);
+  assert.match(app, /const advanced = document\.createElement\("details"\)/);
   assert.match(app, /const setupScript = networkBootstrap \+ "\\n" \+ pairing\.installer_script/);
   assert.match(app, /TP-Link EAP110-Outdoor/);
   assert.match(app, /wifiPasswordInput\.value/);
