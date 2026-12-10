@@ -192,7 +192,6 @@ async function handleApi(request, env) {
     return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
   }
 
-  if (path.startsWith("/api/auth/mfa/")) return json({ error: "Authenticator verification is not used by EAM-WIFI." }, 410);
 
   if (path === "/api/public/portal" && request.method === "GET") {
     const slug = url.searchParams.get("site") || "";
