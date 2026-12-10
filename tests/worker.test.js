@@ -188,123 +188,25 @@ test("signup rejects weak passwords before contacting Supabase", async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("MFA factor listing requires an authenticated session", async () => {
-  const response = await worker.fetch(new Request("https://example.test/api/auth/mfa/factors"), {});
-  assert.equal(response.status, 401);
-});
-
-test("MFA challenge rejects malformed factor identifiers before contacting Supabase", async () => {
+test("retired authenticator endpoints return Gone and never contact Supabase", async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => { called = true; return new Response("{}", { status: 200 }); };
   try {
-    const response = await worker.fetch(new Request("https://example.test/api/auth/mfa/challenge", {
-      method: "POST", headers: { authorization: "Bearer user-session-test", "content-type": "application/json" },
-      body: JSON.stringify({ factor_id: "bad" })
-    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-    assert.equal(response.status, 400);
+    const routes = [
+      new Request("https://example.test/api/auth/mfa/factors"),
+      new Request("https://example.test/api/auth/mfa/enroll", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
+      new Request("https://example.test/api/auth/mfa/challenge", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
+      new Request("https://example.test/api/auth/mfa/verify", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
+      new Request("https://example.test/api/auth/mfa/factors/00000000-0000-0000-0000-000000000001", { method: "DELETE" })
+    ];
+    for (const request of routes) {
+      const response = await worker.fetch(request, { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
+      assert.equal(response.status, 410);
+    }
     assert.equal(called, false);
   } finally { globalThis.fetch = originalFetch; }
 });
-
-
-test("MFA verification rejects non-six-digit codes before contacting Supabase", async () => {
-  const originalFetch = globalThis.fetch;
-  let called = false;
-  globalThis.fetch = async () => { called = true; return new Response("{}", { status: 200 }); };
-  try {
-    const response = await worker.fetch(new Request("https://example.test/api/auth/mfa/verify", {
-      method: "POST", headers: { authorization: "Bearer user-session-test", "content-type": "application/json" },
-      body: JSON.stringify({
-        factor_id: "00000000-0000-0000-0000-000000000001",
-        challenge_id: "00000000-0000-0000-0000-000000000002",
-        code: "12AB56"
-      })
-    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-    assert.equal(response.status, 400);
-    assert.equal(called, false);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test("MFA factor lookup forwards the signed-in user's JWT to Supabase Auth", async () => {
-  const originalFetch = globalThis.fetch;
-  let capturedUrl = "";
-  let capturedAuthorization = "";
-  globalThis.fetch = async (url, options = {}) => {
-    capturedUrl = String(url);
-    capturedAuthorization = new Headers(options.headers || {}).get("authorization");
-    return new Response(JSON.stringify({ id: "user-1", factors: [] }), {
-      status: 200, headers: { "content-type": "application/json" }
-    });
-  };
-  try {
-    const token = "signed-in-user-jwt";
-    const response = await worker.fetch(new Request("https://example.test/api/auth/mfa/factors", {
-      headers: { authorization: "Bearer " + token }
-    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-    assert.equal(response.status, 200);
-    assert.equal(new URL(capturedUrl).pathname, "/auth/v1/user");
-    assert.equal(capturedAuthorization, "Bearer " + token);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-
-test("MFA verify forwards a valid TOTP code and the user's bearer token", async () => {
-  const originalFetch = globalThis.fetch;
-  let capturedUrl = "";
-  let capturedBody = "";
-  let capturedAuthorization = "";
-  globalThis.fetch = async (url, options = {}) => {
-    capturedUrl = String(url);
-    capturedBody = String(options.body || "");
-    capturedAuthorization = new Headers(options.headers || {}).get("authorization");
-    return new Response(JSON.stringify({ access_token: "upgraded.jwt.token", refresh_token: "refresh" }), {
-      status: 200, headers: { "content-type": "application/json" }
-    });
-  };
-  try {
-    const token = "signed-in-user-jwt";
-    const response = await worker.fetch(new Request("https://example.test/api/auth/mfa/verify", {
-      method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify({
-        factor_id: "00000000-0000-0000-0000-000000000001",
-        challenge_id: "00000000-0000-0000-0000-000000000002",
-        code: "123456"
-      })
-    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-    assert.equal(response.status, 200);
-    assert.equal(new URL(capturedUrl).pathname, "/auth/v1/factors/00000000-0000-0000-0000-000000000001/verify");
-    assert.equal(capturedAuthorization, "Bearer " + token);
-    assert.equal(JSON.parse(capturedBody).code, "123456");
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test("MFA challenge forwards the selected factor and user session", async () => {
-  const originalFetch = globalThis.fetch;
-  let capturedUrl = "";
-  let capturedBody = "";
-  let capturedAuthorization = "";
-  globalThis.fetch = async (url, options = {}) => {
-    capturedUrl = String(url);
-    capturedBody = String(options.body || "");
-    capturedAuthorization = new Headers(options.headers || {}).get("authorization");
-    return new Response(JSON.stringify({ id: "challenge-1" }), {
-      status: 200, headers: { "content-type": "application/json" }
-    });
-  };
-  try {
-    const token = "signed-in-user-jwt";
-    const response = await worker.fetch(new Request("https://example.test/api/auth/mfa/challenge", {
-      method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify({ factor_id: "00000000-0000-0000-0000-000000000001" })
-    }), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-    assert.equal(response.status, 200);
-    assert.equal(new URL(capturedUrl).pathname, "/auth/v1/factors/00000000-0000-0000-0000-000000000001/challenge");
-    assert.equal(capturedAuthorization, "Bearer " + token);
-    assert.equal(JSON.parse(capturedBody).factor_id, "00000000-0000-0000-0000-000000000001");
-  } finally { globalThis.fetch = originalFetch; }
-});
-
 
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
   const originalFetch = globalThis.fetch;
