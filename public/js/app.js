@@ -1266,9 +1266,10 @@ async function loadPackages(organizationId, role = "operator") {
         });
         actions.append(edit, toggle, remove);
         card.append(info, actions);
-        if (item.is_active) appendVoucherIssueControls(card, item, organizationId);
         host.append(card);
       });
+      const activePackages = packages.filter((item) => item.is_active);
+      if (activePackages.length) appendVoucherIssueControls(host, activePackages, organizationId);
       if (!packages.length) {
         const empty = document.createElement("p");
         empty.className = "muted";
@@ -1299,76 +1300,50 @@ async function loadPackages(organizationId, role = "operator") {
   }
 }
 
-async function appendVoucherIssueControls(card, item, organizationId) {
-  const voucherPanel = document.createElement("div");
-  voucherPanel.className = "stack voucher-issue";
-  const routerSelect = document.createElement("select");
-  routerSelect.setAttribute("aria-label", "Select the paid router for this voucher");
-  const routerPrompt = document.createElement("option"); routerPrompt.value = ""; routerPrompt.textContent = "Loading paid routers…"; routerSelect.append(routerPrompt);
-  const phone = document.createElement("input");
-  phone.type = "tel"; phone.placeholder = "Customer phone (optional)";
-  const amount = document.createElement("input");
-  amount.type = "number"; amount.min = "1"; amount.step = "1"; amount.value = String(Number(item.price_tzs || 0));
-  amount.setAttribute("aria-label", "Amount received in TZS");
-  const method = document.createElement("select");
-  [["cash","Cash"],["mobile_money","Mobile money"],["bank_transfer","Bank transfer"],["other","Other"]].forEach(([value,label]) => {
-    const option = document.createElement("option"); option.value = value; option.textContent = label; method.append(option);
+async function appendVoucherIssueControls(host, packages, organizationId) {
+  const panel = document.createElement('section');
+  panel.className = 'stack voucher-issue';
+  const title = document.createElement('h3'); title.textContent = 'Tengeneza vocha · Create voucher';
+  const amount = document.createElement('input');
+  amount.type = 'number'; amount.inputMode = 'numeric'; amount.min = '1'; amount.step = '1';
+  amount.placeholder = 'Andika kiasi, mfano 500'; amount.setAttribute('aria-label', 'Kiasi cha vocha kwa TSh');
+  const issue = document.createElement('button'); issue.type = 'button'; issue.className = 'secondary'; issue.textContent = 'Tengeneza vocha';
+  const message = document.createElement('small'); message.className = 'muted';
+  const code = document.createElement('input'); code.readOnly = true; code.hidden = true; code.className = 'voucher-code'; code.setAttribute('aria-label', 'Msimbo wa vocha');
+  const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'secondary'; copy.textContent = 'Nakili vocha'; copy.hidden = true;
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(code.value); message.textContent = 'Vocha imenakiliwa.'; }
+    catch { code.focus(); code.select(); message.textContent = 'Chagua msimbo kisha nakili.'; }
   });
-  const reference = document.createElement("input"); reference.maxLength = 120; reference.placeholder = "Payment reference (optional)";
-  const issue = document.createElement("button"); issue.type = "button"; issue.className = "secondary"; issue.textContent = "Confirm payment and issue ONE voucher";
-  const message = document.createElement("small"); message.className = "muted";
-  const code = document.createElement("input"); code.readOnly = true; code.hidden = true; code.className = "voucher-code";
-  const copy = document.createElement("button"); copy.type = "button"; copy.className = "secondary"; copy.textContent = "Copy voucher code"; copy.hidden = true;
-  copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(code.value); message.textContent = "Voucher copied."; } catch { code.focus(); code.select(); message.textContent = "Select and copy the voucher manually."; } });
-  issue.addEventListener("click", async () => {
+  issue.addEventListener('click', async () => {
     const paid = Number(amount.value);
-    if (!Number.isSafeInteger(paid) || paid !== Number(item.price_tzs)) { message.textContent = "Enter the exact package price received."; return; }
-    if (!routerSelect.value) { message.textContent = "Select a router with an active monthly subscription first."; return; }
-    if (!window.confirm("Confirm full payment received? One voucher will be issued.")) return;
-    issue.disabled = true; message.textContent = "Issuing voucher…";
+    if (!Number.isSafeInteger(paid) || paid < 1) { message.textContent = 'Andika kiasi sahihi cha TSh.'; amount.focus(); return; }
+    const matches = packages.filter((item) => Number(item.price_tzs) === paid);
+    if (matches.length !== 1) {
+      message.textContent = matches.length ? 'Kuna vifurushi zaidi ya kimoja vyenye bei hii. Rekebisha bei za vifurushi kwanza.' : 'Hakuna kifurushi hai chenye bei hii. Hakikisha umeweka kifurushi cha kiasi hicho.';
+      return;
+    }
+    if (!window.confirm('Thibitisha kuwa umepokea malipo ya TSh ' + paid.toLocaleString() + '? Vocha moja itatengenezwa.')) return;
+    issue.disabled = true; code.hidden = true; copy.hidden = true; message.textContent = 'Inatengeneza vocha…';
     try {
-      const result = await api("/api/vouchers/issue-paid", { method: "POST", body: JSON.stringify({ organization_id: organizationId, device_id: routerSelect.value, package_id: item.id, amount_paid: paid, payment_method: method.value, customer_phone: phone.value.trim() || null, payment_reference: reference.value.trim() || null }) });
-      if (!result.code || !/^EW[A-F0-9]{24}$/.test(result.code)) throw new Error("No valid voucher code was returned. Contact support before retrying.");
+      const routers = await api('/api/routers?organization_id=' + encodeURIComponent(organizationId));
+      const eligible = routers.filter((router) => {
+        const raw = router.router_subscriptions; const sub = Array.isArray(raw) ? raw[0] : raw;
+        const paidSubscription = sub?.status === 'active' && sub.expires_at && new Date(sub.expires_at) > new Date();
+        const trialSubscription = sub?.status !== 'active' && sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
+        return Boolean(paidSubscription || trialSubscription);
+      });
+      if (eligible.length !== 1) throw new Error(eligible.length ? 'Kuna router zaidi ya moja zilizo hai. Mfumo hauwezi kuchagua router kwa usalama.' : 'Hakuna router yenye usajili hai au jaribio lililoidhinishwa.');
+      const result = await api('/api/vouchers/issue-paid', { method: 'POST', body: JSON.stringify({ organization_id: organizationId, device_id: eligible[0].id, package_id: matches[0].id, amount_paid: paid, payment_method: 'other' }) });
+      if (!result.code || !/^EW[0-9A-L]{24}$/.test(result.code)) throw new Error('Router haijarudisha msimbo halali. Usijaribu tena mara nyingi; wasiliana na msaada.');
       code.value = result.code; code.hidden = false; copy.hidden = false;
-      message.textContent = "Payment recorded. Give this voucher to the customer.";
-      phone.value = ""; reference.value = "";
+      message.textContent = 'Vocha imetengenezwa. Kifurushi: ' + matches[0].name + ' · TSh ' + paid.toLocaleString() + '.';
+      amount.value = '';
     } catch (error) { message.textContent = error.message; }
     finally { issue.disabled = false; }
   });
-  voucherPanel.append(routerSelect, phone, amount, method, reference, issue, message, code, copy);
-  card.append(voucherPanel);
-  issue.disabled = true;
-  try {
-    const routers = await api(`/api/routers?organization_id=${encodeURIComponent(organizationId)}`);
-    routerSelect.replaceChildren();
-    const available = routers.filter((router) => {
-      const raw = router.router_subscriptions; const sub = Array.isArray(raw) ? raw[0] : raw;
-      const paid = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date();
-      const trial = sub?.status !== "active" && sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
-      return Boolean(paid || trial);
-    });
-    if (!available.length) {
-      const option = document.createElement("option"); option.value = ""; option.textContent = "No router with an active subscription or approved trial";
-      routerSelect.append(option);
-      message.textContent = "Voucher sales are locked until the Super Admin approves one 14-day router trial or the router's TSh 7,500 monthly payment.";
-    } else {
-      const prompt = document.createElement("option"); prompt.value = ""; prompt.textContent = "Choose router for this voucher"; routerSelect.append(prompt);
-      available.forEach((router) => {
-        const raw = router.site; const site = Array.isArray(raw) ? raw[0] : raw;
-        const rawSub = router.router_subscriptions; const sub = Array.isArray(rawSub) ? rawSub[0] : rawSub;
-        const trial = sub?.status !== "active" && sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
-        const option = document.createElement("option"); option.value = router.id;
-        option.textContent = `${router.name || "Router"} · ${site?.name || "Hotspot"}${trial ? " · 14-day trial" : ""}`; routerSelect.append(option);
-      });
-      issue.disabled = false;
-      message.textContent = "Select the router this voucher belongs to. Trial access is limited to the one approved router for this business.";
-    }
-  } catch (error) {
-    const option = document.createElement("option"); option.value = ""; option.textContent = "Could not load routers";
-    routerSelect.replaceChildren(option); message.textContent = error.message;
-  }
+  panel.append(title, amount, issue, message, code, copy); host.append(panel);
 }
-
 $("admin-open-business").addEventListener("click", () => {
   $("platform-admin").classList.add("hidden");
   $("business-onboarding").classList.add("hidden");
