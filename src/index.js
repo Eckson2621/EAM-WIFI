@@ -182,14 +182,14 @@ async function handleApi(request, env) {
   if (path === "/api/auth/mfa/factors" && request.method === "GET") {
     const token = getToken(request);
     if (!token) return json({ error: "Authentication required." }, 401);
-    // Supabase Auth's /auth/v1/factors route is enrollment-only (POST).
-    // List enrolled factors through the documented Auth schema REST endpoint.
-    const upstream = await supabaseFetch(env, "/rest/v1/auth/factors?select=id,factor_type,status", { method: "GET" }, token);
+    // Supabase's supported List Factors flow reads user.factors from GET /auth/v1/user.
+    // The /rest/v1/auth schema is not exposed by default and must not be queried here.
+    const upstream = await supabaseFetch(env, "/auth/v1/user", { method: "GET" }, token);
     const responseText = await upstream.text();
     if (!upstream.ok) return new Response(responseText, { status: upstream.status, headers: JSON_HEADERS });
-    let listed;
-    try { listed = JSON.parse(responseText); } catch { return json({ error: "Supabase returned an invalid MFA factor list." }, 502); }
-    const all = Array.isArray(listed) ? listed : [];
+    let user;
+    try { user = JSON.parse(responseText); } catch { return json({ error: "Supabase returned an invalid user response while listing MFA factors." }, 502); }
+    const all = Array.isArray(user?.factors) ? user.factors : [];
     return json({ all, totp: all.filter((factor) => factor.factor_type === "totp" && factor.status === "verified") });
   }
   const mfaRoute = path.match(/^\/api\/auth\/mfa\/factors\/([0-9a-f-]{36})\/(challenge|verify)$/i);
