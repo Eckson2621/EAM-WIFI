@@ -209,6 +209,43 @@
         <div class="business-dashboard-actions"><button id="business-back-admin" class="secondary hidden" type="button">← Back to Super Admin</button><button id="signout" class="secondary" type="button">Sign out</button></div>
       </div>
       <div id="subscription-notice" class="form-note hidden"></div>
+      <section id="olax-setup" class="panel" aria-labelledby="olax-setup-title">
+        <div class="dashboard-head">
+          <div><p class="eyebrow">STEP 1 · INTERNET SOURCE</p><h3 id="olax-setup-title">OLAX MT30 4G setup · Sanidi intaneti ya OLAX</h3></div>
+          <span class="status">Before MikroTik</span>
+        </div>
+        <p class="muted">Configure and verify the OLAX modem separately first. Do not register OLAX as a second Hotspot router. The OLAX supplies internet; MikroTik hEX manages customers and vouchers.</p>
+        <div class="guide-callout">
+          <strong>1. Power and SIM · Umeme na SIM</strong>
+          <p>Power on the OLAX MT30, insert an active SIM with a data bundle, and wait for the mobile-network signal indicator. Confirm the SIM has data balance and the correct APN for its network. If the modem shows no signal or no mobile-data connection, fix that before continuing.</p>
+        </div>
+        <div class="guide-callout">
+          <strong>2. Connect your Samsung directly to OLAX · Unganisha simu moja kwa moja</strong>
+          <p>Temporarily disconnect the phone from MikroTik/EAP Wi-Fi. Connect the phone to the OLAX Wi-Fi network and open its admin page. The gateway seen in the earlier setup was <code>192.168.0.1</code>; if that address does not open, check the OLAX label/manual or the phone's Wi-Fi network details for its actual gateway.</p>
+          <p><a class="secondary" href="http://192.168.0.1" target="_blank" rel="noopener noreferrer">Open OLAX admin page · Fungua ukurasa wa OLAX</a></p>
+          <p>Sign in using the credentials printed on the modem/label. Check network mode, SIM status, signal and APN. Do not send or save the modem password in EAM-WIFI.</p>
+        </div>
+        <div class="guide-callout">
+          <strong>3. Confirm internet on the phone · Hakikisha intaneti</strong>
+          <p>While connected directly to OLAX, turn mobile data OFF on the phone so it cannot silently use another connection. Open a normal website. If it does not load, OLAX internet is not ready: check bundle, signal, APN and SIM registration with the mobile operator.</p>
+        </div>
+        <div class="guide-callout">
+          <strong>4. Connect OLAX to MikroTik WAN · Unganisha kwenye WAN</strong>
+          <p>Only after step 3 works, connect OLAX LAN to MikroTik <code>ether1</code> (WAN). Keep the MikroTik LAN on <code>192.168.88.1/24</code>; the earlier OLAX gateway was <code>192.168.0.1/24</code>, so these networks do not overlap. Do not change the MikroTik LAN address back to 192.168.0.1.</p>
+        </div>
+        <div class="guide-callout">
+          <strong>5. Verify internet through MikroTik · Pima kupitia MikroTik</strong>
+          <p>Open MikroTik WebFig → Terminal and run these commands one at a time:</p>
+          <pre><code>/ping 192.168.0.1 count=4
+/ping 1.1.1.1 count=4
+/ping google.com count=4</code></pre>
+          <p>Expected: gateway ping works; <code>1.1.1.1</code> works; and <code>google.com</code> resolves and replies. If gateway works but 1.1.1.1 fails, investigate OLAX mobile internet/WAN routing. If 1.1.1.1 works but google.com fails, investigate DNS. Do not continue to voucher/Hotspot setup until these checks pass.</p>
+        </div>
+        <div class="form-note">
+          <strong>Important · Muhimu</strong>
+          <p>This page guides you; it cannot remotely switch on the SIM data, add a bundle, repair cellular signal or change OLAX settings automatically. EAM-WIFI does not yet have a direct OLAX MT30 management/API integration. Never expose router management ports to the public internet.</p>
+        </div>
+      </section>
       <h3>Your organizations</h3>
       <div id="organizations" class="stack"><p class="muted">Loading organizations…</p></div>
       <h3>Active Wi-Fi packages</h3>
