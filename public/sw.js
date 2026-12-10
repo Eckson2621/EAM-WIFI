@@ -58,14 +58,15 @@ async function ensurePinnedCache(){
  const keys=await caches.keys();
  /* The user explicitly requested removal of the obsolete Authenticator screen.
     Force only this v12 -> v13 compatibility refresh; later releases remain user-approved. */
- if(selected&&keys.includes(selected)&&cacheVersion(selected)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===13){
+ const previous=keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE_NAME);
+ const priorSelection=selected&&keys.includes(selected)?selected:newestCache(previous);
+ if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===13){
   await writePinnedCache(CACHE_NAME);
   forcedCompatibilityUpdate=true;
   return CACHE_NAME;
  }
  if(selected&&keys.includes(selected))return selected;
- const previous=keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE_NAME);
- selected=newestCache(previous)||CACHE_NAME;
+ selected=priorSelection||CACHE_NAME;
  await writePinnedCache(selected);
  return selected;
 }
