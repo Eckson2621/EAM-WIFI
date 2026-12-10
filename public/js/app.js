@@ -641,6 +641,7 @@ async function loadWorkspace() {
             ':if ([:len [/ip dhcp-client find where interface=ether1]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" } else={ /ip dhcp-client set [find where interface=ether1] add-default-route=yes use-peer-dns=no disabled=no }',
             ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
             '/ip dns set servers=1.1.1.1,8.8.8.8 allow-remote-requests=yes',
+            ':if ([:len [/ip hotspot walled-garden find where dst-host="wifi.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=wifi.eckson.workers.dev action=allow }',
             '# EAM-WIFI heartbeat/event agent follows'
           ].join("\n");
           const setupScript = networkBootstrap + "\n" + pairing.installer_script;
