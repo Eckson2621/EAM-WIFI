@@ -633,22 +633,33 @@ async function loadWorkspace() {
             body: JSON.stringify({ device_id: pairRouterSelect.value })
           });
           if (!pairing.installer_script) throw new Error("The configured router installer was not returned.");
+          // Safe, repeat-aware WAN bootstrap for OLAX -> MikroTik. Preserve existing LAN/Hotspot.
+          const networkBootstrap = [
+            '# EAM-WIFI starter: OLAX MT30 LAN -> MikroTik hEX ether1 (WAN)',
+            '# OLAX must already have a working SIM, data bundle and mobile internet.',
+            '# Existing LAN bridge, DHCP server and Hotspot are deliberately not reset.',
+            ':if ([:len [/ip dhcp-client find where interface="ether1"]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" }',
+            ':if ([:len [/ip firewall nat find where comment="EAM-WIFI WAN NAT"]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
+            '/ip dns set servers=1.1.1.1,8.8.8.8 allow-remote-requests=yes',
+            '# EAM-WIFI heartbeat/event agent follows'
+          ].join("\n");
+          const setupScript = networkBootstrap + "\n" + pairing.installer_script;
           setupPanel.replaceChildren();
           const title = document.createElement("strong");
           title.textContent = "MikroTik connection code is ready";
           const warning = document.createElement("p");
-          warning.textContent = "This private code expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy it now and paste it once into MikroTik WebFig → Terminal.";
+          warning.textContent = "This private code expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy the combined setup code and paste it once into MikroTik WebFig → Terminal.";
           const command = document.createElement("textarea");
-          command.readOnly = true; command.rows = 10; command.value = pairing.installer_script;
+          command.readOnly = true; command.rows = 14; command.value = setupScript;
           command.setAttribute("aria-label", "Private EAM-WIFI MikroTik setup script");
           const copy = document.createElement("button");
           copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy MikroTik setup code";
           copy.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(pairing.installer_script); copy.textContent = "Copied — paste into Terminal"; }
+            try { await navigator.clipboard.writeText(setupScript); copy.textContent = "Copied — paste into Terminal"; }
             catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
           });
           const details = document.createElement("p");
-          details.textContent = "Simple setup: (1) Make sure MikroTik itself can open the internet. (2) Open WebFig → Terminal. (3) Paste the complete copied code and press Enter. No file download, Files upload or /import command is needed. Keep this code private. It only installs the EAM-WIFI heartbeat/event agent; it does not repair the OLAX internet connection or create DHCP/NAT/Hotspot. Never expose RouterOS API or Winbox to the public internet.";
+          details.textContent = "One-paste setup: (1) OLAX MT30 must already have working mobile internet and connect to MikroTik ether1. (2) Open WebFig → Terminal and paste this combined code once. It requests WAN DHCP on ether1, adds a named NAT rule if missing, sets DNS and installs the EAM-WIFI agent. It does NOT rebuild your LAN, DHCP server, Hotspot, customer portal or TP-Link settings. After running, test /ping 1.1.1.1 and /ping google.com. If OLAX itself has no internet, this code cannot create it. Never expose RouterOS API or Winbox to the public internet.";
           const portalTitle = document.createElement("strong");
           portalTitle.textContent = "Captive portal redirect for login.html";
           const selectedRouter = routers.find((router) => router.id === pairRouterSelect.value);
