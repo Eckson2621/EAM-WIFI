@@ -1,7 +1,7 @@
 /* Per-device, user-approved PWA version pinning. Bump CACHE_NAME for every release. */
-const CACHE_NAME="eam-wifi-pwa-shell-v14";
-/* One-time forced refresh: v12 still contains the retired Authenticator screen. */
-const FORCE_UPDATE_FROM_VERSION=13;
+const CACHE_NAME="eam-wifi-pwa-shell-v15";
+/* One-time compatibility refresh: replace all shells through v14 that may retain the retired Authenticator screen. */
+const FORCE_UPDATE_FROM_VERSION=14;
 let forcedCompatibilityUpdate=false;
 const CACHE_PREFIX="eam-wifi-pwa-shell-";
 const CORE_FILES=["/","/index.html","/manifest.webmanifest","/icons/icon.svg","/icons/app-icon.png","/icons/app-icon.webp","/icons/logo.svg","/pwa-install.js","/feedback-center.js"];
@@ -57,10 +57,10 @@ async function ensurePinnedCache(){
  try{selected=await readPinnedCache();}catch(_){}
  const keys=await caches.keys();
  /* The user explicitly requested removal of the obsolete Authenticator screen.
-    Force only this v12 -> v13 compatibility refresh; later releases remain user-approved. */
+    Force this v14 compatibility refresh once; later releases remain user-approved. */
  const previous=keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE_NAME);
  const priorSelection=selected&&keys.includes(selected)?selected:newestCache(previous);
- if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===14){
+ if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===15){
   await writePinnedCache(CACHE_NAME);
   forcedCompatibilityUpdate=true;
   return CACHE_NAME;
