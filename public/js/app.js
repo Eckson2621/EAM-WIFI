@@ -682,7 +682,23 @@ async function loadWorkspace() {
             catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
           });
           const details = document.createElement("p");
-          details.textContent = "Before pasting: OLAX MT30 must already have working mobile internet and connect to MikroTik ether1. This ONE command prepares the ether1 WAN DHCP/NAT, preserves existing DNS servers, allows router DNS for clients, adds the EAM-WIFI portal exception and installs the secure outbound Agent. It does not reset your LAN, DHCP server, Hotspot, customer accounts or TP-Link. Paste once in WebFig → Terminal. Then check /ping 1.1.1.1 and /ping google.com. If OLAX has no internet, the installer cannot create it. Never expose RouterOS API or Winbox to the public internet.";
+          details.textContent = "Before pasting: OLAX MT30 must already have working mobile internet and connect to MikroTik ether1. You do NOT enter or send your MikroTik admin password or WinBox login to EAM-WIFI: the selected router receives a one-time device token. This ONE command prepares the ether1 WAN DHCP/NAT, preserves existing DNS servers, allows router DNS for clients, adds the EAM-WIFI portal exception and installs the secure outbound Agent. It does not reset your LAN, DHCP server, Hotspot, customer accounts or TP-Link. Paste once in WebFig → Terminal. Then check /ping 1.1.1.1 and /ping google.com. If OLAX has no internet, the installer cannot create it. Never expose RouterOS API or Winbox to the public internet. Treat the generated script as a password: do not share screenshots or forward it to anyone.";
+          const verifyTitle = document.createElement("strong");
+          verifyTitle.textContent = "STEP 2 — Verify that MikroTik is talking to EAM-WIFI";
+          const verifyText = document.createElement("p");
+          verifyText.textContent = "After pasting, wait about 30 seconds, then run these read-only checks in Terminal. The scheduler should exist and the log should show the EAM-WIFI connector heartbeat/event check. Refresh this EAM-WIFI dashboard to see ONLINE (the dashboard may take up to two minutes to update).";
+          const verifyCode = document.createElement("textarea");
+          verifyCode.readOnly = true; verifyCode.rows = 5;
+          verifyCode.value = '/system scheduler print detail where name="eam-wifi-agent"\n/system script print where name="eam-wifi-agent"\n/log print where message~"EAM-WIFI"\n/ping 1.1.1.1 count=4\n/ping wifi.eckson.workers.dev count=4';
+          const copyVerify = document.createElement("button");
+          copyVerify.type = "button"; copyVerify.className = "secondary"; copyVerify.textContent = "Copy verification commands";
+          copyVerify.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(verifyCode.value); copyVerify.textContent = "Copied verification commands"; }
+            catch { verifyCode.focus(); verifyCode.select(); copyVerify.textContent = "Select and copy commands"; }
+          });
+          const verifyNote = document.createElement("p");
+          verifyNote.className = "muted small";
+          verifyNote.textContent = "If the scheduler is missing, installation did not finish. If ping to 1.1.1.1 fails, fix OLAX/WAN first. If internet works but the dashboard stays offline, check the EAM-WIFI log for certificate, DNS or authentication errors. Never post the generated token or full installer script in support messages.";
           const portalTitle = document.createElement("strong");
           portalTitle.textContent = "Captive portal redirect for login.html";
           const selectedRouter = routers.find((router) => router.id === pairRouterSelect.value);
@@ -751,7 +767,7 @@ window.location.replace(portal.toString());
           const advancedSummary = document.createElement("summary");
           advancedSummary.textContent = "Optional: customer portal and TP-Link EAP110 setup";
           advanced.append(advancedSummary, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden, apTitle, apIntro, ssidLabel, wifiPasswordLabel, apNote, apCopy, finalCheck);
-          setupPanel.append(title, warning, command, copy, details, advanced);
+          setupPanel.append(title, warning, command, copy, details, verifyTitle, verifyText, verifyCode, copyVerify, verifyNote, advanced);
           pairButton.textContent = "Generate a new pairing token";
         } catch (error) {
           setupPanel.textContent = "Pairing failed: " + error.message;
