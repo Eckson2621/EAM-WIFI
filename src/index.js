@@ -192,41 +192,7 @@ async function handleApi(request, env) {
     return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
   }
 
-  if (path === "/api/auth/mfa/factors" && request.method === "GET") {
-    return proxyAuthenticatedAuth(request, env, "/auth/v1/user");
-  }
-  if (path === "/api/auth/mfa/enroll" && request.method === "POST") {
-    let input;
-    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
-    return proxyAuthenticatedAuth(request, env, "/auth/v1/factors", {
-      factor_type: "totp", friendly_name: "EAM-WIFI Super Admin"
-    });
-  }
-  if (path === "/api/auth/mfa/challenge" && request.method === "POST") {
-    let input;
-    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
-    const factorId = String(input.factor_id || "");
-    if (!/^[0-9a-f-]{36}$/i.test(factorId)) return json({ error: "A valid MFA factor is required." }, 400);
-    return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}/challenge`, { factor_id: factorId });
-  }
-  if (path === "/api/auth/mfa/verify" && request.method === "POST") {
-    let input;
-    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
-    const factorId = String(input.factor_id || "");
-    const challengeId = String(input.challenge_id || "");
-    const code = String(input.code || "");
-    if (!/^[0-9a-f-]{36}$/i.test(factorId) || !/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(code)) {
-      return json({ error: "Enter a valid six-digit authenticator code." }, 400);
-    }
-    return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}/verify`, {
-      challenge_id: challengeId, code
-    });
-  }
-  if (path.startsWith("/api/auth/mfa/factors/") && request.method === "DELETE") {
-    const factorId = path.slice("/api/auth/mfa/factors/".length);
-    if (!/^[0-9a-f-]{36}$/i.test(factorId)) return json({ error: "A valid MFA factor is required." }, 400);
-    return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}`);
-  }
+  if (path.startsWith("/api/auth/mfa/")) return json({ error: "Authenticator verification is not used by EAM-WIFI." }, 410);
 
   if (path === "/api/public/portal" && request.method === "GET") {
     const slug = url.searchParams.get("site") || "";
