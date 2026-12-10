@@ -613,7 +613,7 @@ async function loadWorkspace() {
       const pairButton = document.createElement("button");
       pairButton.type = "button";
       pairButton.className = "secondary";
-      pairButton.textContent = "Connect selected MikroTik router · Unganisha router";
+      pairButton.textContent = "Connect MikroTik · Unganisha MikroTik";
       pairButton.disabled = pairRouterSelect.options.length < 2;
       const setupPanel = document.createElement("div");
       setupPanel.className = "form-note hidden";
@@ -640,27 +640,28 @@ async function loadWorkspace() {
             '# Existing LAN bridge, DHCP server and Hotspot are deliberately not reset.',
             ':if ([:len [/ip dhcp-client find where interface=ether1]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" } else={ /ip dhcp-client set [find where interface=ether1] add-default-route=yes use-peer-dns=no disabled=no }',
             ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
-            '/ip dns set servers=1.1.1.1,8.8.8.8 allow-remote-requests=yes',
+            ':if ([:len [/ip dns get servers]] = 0) do={ /ip dns set servers=1.1.1.1,8.8.8.8 }',
+            '/ip dns set allow-remote-requests=yes',
             ':if ([:len [/ip hotspot walled-garden find where dst-host="wifi.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=wifi.eckson.workers.dev action=allow }',
             '# EAM-WIFI heartbeat/event agent follows'
           ].join("\n");
           const setupScript = networkBootstrap + "\n" + pairing.installer_script;
           setupPanel.replaceChildren();
           const title = document.createElement("strong");
-          title.textContent = "MikroTik connection code is ready";
+          title.textContent = "STEP 1 — Copy the single MikroTik installer";
           const warning = document.createElement("p");
-          warning.textContent = "This private code expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy the combined setup code and paste it once into MikroTik WebFig → Terminal.";
+          warning.textContent = "This private installer expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy it once, then paste it once into MikroTik WebFig → Terminal.";
           const command = document.createElement("textarea");
           command.readOnly = true; command.rows = 14; command.value = setupScript;
           command.setAttribute("aria-label", "Private EAM-WIFI MikroTik setup script");
           const copy = document.createElement("button");
-          copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy MikroTik setup code";
+          copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy ONE MikroTik command";
           copy.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(setupScript); copy.textContent = "Copied — paste into Terminal"; }
+            try { await navigator.clipboard.writeText(setupScript); copy.textContent = "Copied — paste once into Terminal"; }
             catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
           });
           const details = document.createElement("p");
-          details.textContent = "One-paste setup: (1) OLAX MT30 must already have working mobile internet and connect to MikroTik ether1. (2) Open WebFig → Terminal and paste this combined code once. It requests WAN DHCP on ether1, adds a named NAT rule if missing, sets DNS and installs the EAM-WIFI agent. It does NOT rebuild your LAN, DHCP server, Hotspot, customer portal or TP-Link settings. After running, test /ping 1.1.1.1 and /ping google.com. If OLAX itself has no internet, this code cannot create it. Never expose RouterOS API or Winbox to the public internet.";
+          details.textContent = "Before pasting: OLAX MT30 must already have working mobile internet and connect to MikroTik ether1. This ONE command prepares the ether1 WAN DHCP/NAT, preserves existing DNS servers, allows router DNS for clients, adds the EAM-WIFI portal exception and installs the secure outbound Agent. It does not reset your LAN, DHCP server, Hotspot, customer accounts or TP-Link. Paste once in WebFig → Terminal. Then check /ping 1.1.1.1 and /ping google.com. If OLAX has no internet, the installer cannot create it. Never expose RouterOS API or Winbox to the public internet.";
           const portalTitle = document.createElement("strong");
           portalTitle.textContent = "Captive portal redirect for login.html";
           const selectedRouter = routers.find((router) => router.id === pairRouterSelect.value);
@@ -724,7 +725,12 @@ window.location.replace(portal.toString());
           });
           const finalCheck = document.createElement("p");
           finalCheck.textContent = "Final test: connect a phone to the new Wi-Fi, confirm it receives a 192.168.88.x address, then open the EAM-WIFI customer portal. If there is no internet, test the OLAX first and then MikroTik /ping 1.1.1.1.";
-          setupPanel.append(title, warning, command, copy, details, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden, apTitle, apIntro, ssidLabel, wifiPasswordLabel, apNote, apCopy, finalCheck);
+          const advanced = document.createElement("details");
+          advanced.className = "router-advanced-setup";
+          const advancedSummary = document.createElement("summary");
+          advancedSummary.textContent = "Optional: customer portal and TP-Link EAP110 setup";
+          advanced.append(advancedSummary, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden, apTitle, apIntro, ssidLabel, wifiPasswordLabel, apNote, apCopy, finalCheck);
+          setupPanel.append(title, warning, command, copy, details, advanced);
           pairButton.textContent = "Generate a new pairing token";
         } catch (error) {
           setupPanel.textContent = "Pairing failed: " + error.message;
