@@ -21,3 +21,15 @@ test("MikroTik agent prevents overlapping scheduler runs and releases its lock o
   assert.equal((script.match(/:set EAM_WIFI_RUNNING false/g) || []).length, 3);
   assert.match(script, /previous run is still active/);
 });
+
+test("owner pairing UI builds one-paste OLAX WAN bootstrap and keeps EAP password local", async () => {
+  const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.match(app, /const networkBootstrap = \[/);
+  assert.match(app, /ip dhcp-client add interface=ether1/);
+  assert.match(app, /EAM-WIFI WAN NAT/);
+  assert.match(app, /ip hotspot walled-garden add dst-host=/);
+  assert.match(app, /const setupScript = networkBootstrap \+ "\\n" \+ pairing\.installer_script/);
+  assert.match(app, /TP-Link EAP110-Outdoor/);
+  assert.match(app, /wifiPasswordInput\.value/);
+  assert.match(app, /These fields are only a local checklist/);
+});
