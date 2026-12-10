@@ -8,6 +8,13 @@
 /system scheduler remove [find where name="eam-wifi-agent"]
 
 /system script add name="eam-wifi-agent" policy=read,write,test,ftp,policy,password,sensitive source={
+  # Prevent overlapping 15-second scheduler runs from applying the same event twice.
+  :global EAM_WIFI_RUNNING
+  :if ($EAM_WIFI_RUNNING = true) do={
+    :log warning "EAM-WIFI agent skipped: previous run is still active"
+    :return
+  }
+  :set EAM_WIFI_RUNNING true
   :local EAM_WIFI_TOKEN "__EAM_WIFI_TOKEN__"
   :local EAM_WIFI_BASE "https://wifi.eckson.workers.dev"
   # RouterOS Fetch expects http-header-field as one comma-separated string, not an array.
@@ -20,6 +27,7 @@
     :if (($hbData->"ok") != true) do={ :error "Heartbeat rejected" }
   } do={
     :log warning ("EAM-WIFI heartbeat failed: " . $hbErr)
+    :set EAM_WIFI_RUNNING false
     :return
   }
 
@@ -30,6 +38,7 @@
     :set events [:deserialize from=json value=($response->"data")]
   } do={
     :log warning ("EAM-WIFI event poll failed: " . $pollErr)
+    :set EAM_WIFI_RUNNING false
     :return
   }
 
@@ -137,6 +146,7 @@
     }
   }
   :log info ("EAM-WIFI connector checked " . [:len $events] . " router event(s)")
+  :set EAM_WIFI_RUNNING false
 }
 
 /system scheduler add name="eam-wifi-agent" interval=15s start-time=startup on-event="/system script run eam-wifi-agent" policy=read,write,test,ftp,policy,password,sensitive
