@@ -407,7 +407,7 @@ async function handleApi(request, env) {
     const deviceToken = Array.from(random, b => b.toString(16).padStart(2, "0")).join("");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(deviceToken));
     const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const pairingRpc = deviceId ? "create_router_device_credential_for_device" : "create_router_device_credential";
     const pairingPayload = deviceId
       ? { p_device_id: deviceId, p_token_hash: tokenHash, p_expires_at: expiresAt }

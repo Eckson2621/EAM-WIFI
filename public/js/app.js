@@ -64,20 +64,7 @@ $("open-help").addEventListener("click", () => {
   $("platform-admin").classList.add("hidden");
   $("welcome-guide").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-$("sim-heartbeat").addEventListener("click", () => {
-  $("sim-router-indicator").classList.add("online");
-  $("sim-router-status").textContent = "Simulator: heartbeat received (mock)";
-  $("sim-router-detail").textContent = "Local demonstration only · no physical router contacted";
-  $("sim-message").textContent = "Simulation passed: the practice screen changed state. This does NOT verify MikroTik connectivity, hotspot login or internet access.";
-  $("sim-message").style.color = "#8a5a00";
-});
-$("sim-reset").addEventListener("click", () => {
-  $("sim-router-indicator").classList.remove("online");
-  $("sim-router-status").textContent = "Router simulator: not connected";
-  $("sim-router-detail").textContent = "No real router connection has been tested.";
-  $("sim-message").textContent = "Simulation reset. No router was contacted.";
-  $("sim-message").style.color = "#66738b";
-});
+
 
 
 
@@ -805,19 +792,30 @@ async function loadWorkspace() {
             body: JSON.stringify({ device_id: pairRouterSelect.value })
           });
           if (!pairing.installer_script) throw new Error("The configured router installer was not returned.");
-          const installerBlob = new Blob([pairing.installer_script], { type: "text/plain" });
-          const installerUrl = URL.createObjectURL(installerBlob);
           const importCommand = "/import file-name=eam-wifi-agent.rsc";
           setupPanel.replaceChildren();
           const title = document.createElement("strong");
           title.textContent = "Secure MikroTik pairing is ready";
           const warning = document.createElement("p");
-          warning.textContent = "This configured installer contains your one-time router credential. Download it now and keep it private. The initial pairing window ends at " + new Date(pairing.expires_at).toLocaleString() + ".";
-          const download = document.createElement("a");
-          download.href = installerUrl;
-          download.download = "eam-wifi-agent.rsc";
-          download.className = "portal-link";
-          download.textContent = "Download your configured MikroTik installer";
+          warning.textContent = "Your private installer is ready. Download the .rsc file now; its one-time pairing credential expires at " + new Date(pairing.expires_at).toLocaleString() + ".";
+          const download = document.createElement("button");
+          download.type = "button";
+          download.className = "primary";
+          download.textContent = "Download installer file (.rsc)";
+          download.addEventListener("click", () => {
+            const installerBlob = new Blob([pairing.installer_script], { type: "application/octet-stream" });
+            const installerUrl = URL.createObjectURL(installerBlob);
+            const fileLink = document.createElement("a");
+            fileLink.href = installerUrl;
+            fileLink.download = "eam-wifi-agent.rsc";
+            fileLink.rel = "noopener";
+            fileLink.style.display = "none";
+            document.body.append(fileLink);
+            fileLink.click();
+            fileLink.remove();
+            window.setTimeout(() => URL.revokeObjectURL(installerUrl), 60000);
+            download.textContent = "Download installer again";
+          });
           const command = document.createElement("textarea");
           command.readOnly = true; command.rows = 2; command.value = importCommand;
           const copy = document.createElement("button");
@@ -827,7 +825,7 @@ async function loadWorkspace() {
             catch { command.focus(); command.select(); copy.textContent = "Select and copy command"; }
           });
           const details = document.createElement("p");
-          details.textContent = "Open Winbox or WebFig, upload the downloaded file into Files, then open Terminal and run the import command above. The router must already have working ISP internet, DNS, DHCP and a Hotspot server. The installer creates an agent and a 15-second scheduler; it does not configure the ISP/Wi-Fi/Hotspot itself. Allow outbound HTTPS port 443 and the EAM-WIFI walled garden. Configure Hotspot login-by=http-pap or HTTPS with a valid router certificate. Exclude Hotspot users from FastTrack so rate limits work. Never expose RouterOS API or Winbox to the public internet.";
+          details.textContent = "IMPORTANT: Do not copy or paste the installer source into Terminal. Tap Download installer file (.rsc) to save it on your phone. Then open MikroTik WebFig → Files → Upload and select eam-wifi-agent.rsc. After the file appears in Files, open Terminal and run the import command shown above. The dashboard cannot upload directly into your router; WebFig performs that local upload. The router must already have working ISP internet, DNS, DHCP and a Hotspot server. The installer creates the agent and a 15-second scheduler; it does not configure the ISP, Wi-Fi or Hotspot. Allow outbound HTTPS port 443 and the EAM-WIFI walled garden. Configure Hotspot login-by=http-pap or HTTPS with a valid router certificate. Exclude Hotspot users from FastTrack so rate limits work. Never expose RouterOS API or Winbox to the public internet.";
           const portalTitle = document.createElement("strong");
           portalTitle.textContent = "Captive portal redirect for login.html";
           const selectedRouter = routers.find((router) => router.id === pairRouterSelect.value);
