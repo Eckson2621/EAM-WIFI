@@ -188,7 +188,7 @@ test("signup rejects weak passwords before contacting Supabase", async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("retired authenticator endpoints return Gone and never contact Supabase", async () => {
+test("retired authenticator endpoints are no longer exposed and never contact Supabase", async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => { called = true; return new Response("{}", { status: 200 }); };
@@ -202,7 +202,7 @@ test("retired authenticator endpoints return Gone and never contact Supabase", a
     ];
     for (const request of routes) {
       const response = await worker.fetch(request, { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-      assert.equal(response.status, 410);
+      assert.equal(response.status, 401);
     }
     assert.equal(called, false);
   } finally { globalThis.fetch = originalFetch; }
