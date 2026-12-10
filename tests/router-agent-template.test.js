@@ -33,3 +33,16 @@ test("owner pairing UI builds one-paste OLAX WAN bootstrap and keeps EAP passwor
   assert.match(app, /wifiPasswordInput\.value/);
   assert.match(app, /These fields are only a local checklist/);
 });
+
+test("MikroTik voucher event retries do not reset consumed uptime or data limits", async () => {
+  const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
+  assert.match(script, /:local alreadyApplied false/);
+  assert.match(script, /:set alreadyApplied true/);
+  assert.match(script, /:if \(!\$alreadyApplied\) do=\{/);
+  assert.match(script, /already_applied/);
+  assert.match(script, /Voucher username collision; refusing to overwrite another session/);
+  const guard = script.indexOf(":if (!$alreadyApplied) do={");
+  const limitReset = script.indexOf("limit-uptime=($duration . \"s\")", guard);
+  const guardClose = script.indexOf("\n        }\n        :set resultPayload", guard);
+  assert.ok(guard >= 0 && limitReset > guard && guardClose > limitReset);
+});
