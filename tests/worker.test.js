@@ -208,6 +208,45 @@ test("retired authenticator endpoints are no longer exposed and never contact Su
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("Authenticator MFA endpoints proxy Supabase factors, challenge and six-digit verification securely", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), method: options.method, body: options.body, headers: new Headers(options.headers || {}) });
+    if (String(url).endsWith("/auth/v1/factors")) return new Response(JSON.stringify({ totp: [{ id: "00000000-0000-0000-0000-000000000001", status: "verified" }] }), { status: 200 });
+    if (String(url).endsWith("/challenge")) return new Response(JSON.stringify({ id: "00000000-0000-0000-0000-000000000002" }), { status: 200 });
+    if (String(url).endsWith("/verify")) return new Response(JSON.stringify({ access_token: "aal2-session" }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  };
+  try {
+    const env = { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" };
+    const token = "aal1-session";
+    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+    const factorId = "00000000-0000-0000-0000-000000000001";
+    const factors = await worker.fetch(new Request("https://example.test/api/auth/mfa/factors", { headers }), env);
+    assert.equal(factors.status, 200);
+    assert.equal(calls[0].headers.get("authorization"), `Bearer ${token}`);
+    const challenge = await worker.fetch(new Request(`https://example.test/api/auth/mfa/factors/${factorId}/challenge`, { method: "POST", headers, body: "{}" }), env);
+    assert.equal(challenge.status, 200);
+    const verify = await worker.fetch(new Request(`https://example.test/api/auth/mfa/factors/${factorId}/verify`, {
+      method: "POST", headers, body: JSON.stringify({ challenge_id: "00000000-0000-0000-0000-000000000002", code: "123456" })
+    }), env);
+    assert.equal(verify.status, 200);
+    assert.equal(JSON.parse(calls[2].body).code, "123456");
+    const invalid = await worker.fetch(new Request(`https://example.test/api/auth/mfa/factors/${factorId}/verify`, {
+      method: "POST", headers, body: JSON.stringify({ challenge_id: "bad", code: "123" })
+    }), env);
+    assert.equal(invalid.status, 400);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("platform admin authorization requires an AAL2 Authenticator session", async () => {
+  const sql = await readFile(new URL("../supabase/migrations/20261210190000_require_platform_admin_aal2.sql", import.meta.url), "utf8");
+  assert.match(sql, /auth\.jwt\(\)\s*->>\s*'aal'\s*=\s*'aal2'/i);
+  assert.match(sql, /private\.platform_admins/);
+  assert.match(sql, /is_active\s*=\s*true/i);
+});
+
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
   const originalFetch = globalThis.fetch;
   let capturedUrl = "";
