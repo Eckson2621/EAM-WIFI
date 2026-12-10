@@ -242,7 +242,7 @@ test("Authenticator MFA endpoints proxy Supabase factors, challenge and six-digi
 
 test("platform admin authorization requires an AAL2 Authenticator session", async () => {
   const sql = await readFile(new URL("../supabase/migrations/20261210190000_require_platform_admin_aal2.sql", import.meta.url), "utf8");
-  assert.match(sql, /auth\.jwt\(\)\s*->>\s*'aal'\s*=\s*'aal2'/i);
+    assert.match(sql, /auth\\.jwt\\(\\)\\s*->>\\s*'aal'\\)\\s*=\\s*'aal2'/i);
   assert.match(sql, /private\.platform_admins/);
   assert.match(sql, /is_active\s*=\s*true/i);
 });
