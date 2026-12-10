@@ -433,167 +433,8 @@ function startRouterPaymentRefresh() {
   if (routerPaymentRefreshTimer) clearInterval(routerPaymentRefreshTimer);
   routerPaymentRefreshTimer = setInterval(refreshRouterPaymentNotices, 15000);
 }
-function decodeAccessTokenClaims(token) {
-  try {
-    const payload = String(token || "").split(".")[1];
-    if (!payload) return {};
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-  } catch { return {}; }
-}
-
-function showAdminMfaGate({ mode, factorId, qrCode, secret, message = "" }) {
-  let host = $("security-gate");
-  if (!host) {
-    host = document.createElement("section");
-    host.id = "security-gate";
-    host.className = "panel";
-    $("auth-panel").parentNode.insertBefore(host, $("auth-panel"));
-  }
-  ["welcome-guide","auth-panel","business-onboarding","dashboard","platform-admin","chat-panel"].forEach((id) => {
-    const node = $(id);
-    if (node) node.classList.add("hidden");
-  });
-  host.classList.remove("hidden");
-  host.replaceChildren();
-
-  const heading = document.createElement("h2");
-  heading.textContent = mode === "enroll" ? "Protect your Super Admin account" : mode === "error" ? "Security setup needs attention" : "Super Admin verification";
-  const intro = document.createElement("p");
-  intro.className = "muted";
-  intro.textContent = mode === "enroll"
-    ? "Scan this QR code using Google Authenticator, Microsoft Authenticator or another TOTP app. Keep the secret private."
-    : "Enter the current six-digit code from your authenticator app. The Super Admin dashboard stays locked until verification succeeds.";
-  host.append(heading, intro);
-
-  if (qrCode) {
-    const image = document.createElement("img");
-    image.alt = "Authenticator enrollment QR code";
-    image.style.cssText = "display:block;width:220px;max-width:100%;height:auto;margin:12px auto;background:#fff;padding:12px;border-radius:10px";
-    image.src = qrCode.startsWith("data:") ? qrCode : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrCode);
-    host.append(image);
-  }
-  if (secret) {
-    const label = document.createElement("p");
-    label.textContent = "Manual setup key (keep private):";
-    const key = document.createElement("code");
-    key.style.cssText = "display:block;overflow-wrap:anywhere;padding:10px;background:#eef2f8;border-radius:8px";
-    key.textContent = secret;
-    host.append(label, key);
-  }
-
-  const form = document.createElement("form");
-  form.className = "stack";
-  const label = document.createElement("label");
-  label.textContent = "Six-digit authenticator code";
-  const code = document.createElement("input");
-  code.type = "text";
-  code.inputMode = "numeric";
-  code.autocomplete = "one-time-code";
-  code.pattern = "[0-9]{6}";
-  code.maxLength = 6;
-  code.minLength = 6;
-  code.required = true;
-  code.placeholder = "000000";
-  code.setAttribute("aria-label", "Six-digit authenticator code");
-  label.append(code);
-  const submit = document.createElement("button");
-  submit.type = "submit";
-  submit.className = "primary";
-  submit.textContent = mode === "enroll" ? "Enable two-step protection" : "Verify and open Super Admin";
-  const status = document.createElement("p");
-  status.className = "message";
-  status.setAttribute("role", "status");
-  status.textContent = message;
-  const signout = document.createElement("button");
-  signout.type = "button";
-  signout.className = "secondary";
-  signout.textContent = "Sign out";
-  signout.addEventListener("click", signOut);
-  form.append(label, submit);
-  if (mode === "error") form.hidden = true;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const value = code.value.trim();
-    if (!/^\d{6}$/.test(value)) {
-      status.textContent = "Enter all six digits.";
-      return;
-    }
-    submit.disabled = true;
-    status.textContent = "Checking your authenticator code…";
-    try {
-      const challenge = await api("/api/auth/mfa/challenge", {
-        method: "POST", body: JSON.stringify({ factor_id: factorId })
-      });
-      const verified = await api("/api/auth/mfa/verify", {
-        method: "POST",
-        body: JSON.stringify({ factor_id: factorId, challenge_id: challenge.id, code: value })
-      });
-      const nextSession = verified.session || verified;
-      if (!nextSession.access_token) throw new Error("Supabase did not return an upgraded secure session. Try again.");
-      if (decodeAccessTokenClaims(nextSession.access_token).aal !== "aal2") {
-        throw new Error("Two-step verification was not confirmed by Supabase. Access remains locked.");
-      }
-      saveSession({ ...session, ...nextSession });
-      host.classList.add("hidden");
-      await loadWorkspace();
-    } catch (error) {
-      status.textContent = error.message;
-      status.style.color = "#a33b32";
-      submit.disabled = false;
-      code.focus();
-    }
-  });
-  host.append(form, status);
-  if (mode === "error") {
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "primary";
-    retry.textContent = "Retry security setup";
-    retry.addEventListener("click", async () => {
-      retry.disabled = true;
-      await loadWorkspace();
-      retry.disabled = false;
-    });
-    host.append(retry);
-  }
-  host.append(signout);
-  host.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-async function ensurePlatformAdminMfa(user) {
-  if (String(user?.email || "").toLowerCase() !== "mwalimueckson2104@gmail.com") return true;
-  const claims = decodeAccessTokenClaims(session?.access_token);
-  if (claims.aal === "aal2") return true;
-  try {
-    const result = await api("/api/auth/mfa/factors");
-    const factors = Array.isArray(result) ? result :
-      Array.isArray(result.factors) ? result.factors :
-      [...(Array.isArray(result.totp) ? result.totp : []), ...(Array.isArray(result.phone) ? result.phone : [])];
-    const verified = factors.find((factor) => (factor.factor_type === "totp" || factor.type === "totp") && factor.status === "verified");
-    if (verified) {
-      showAdminMfaGate({ mode: "challenge", factorId: verified.id });
-      return false;
-    }
-    for (const factor of factors.filter((item) => item.status === "unverified")) {
-      await api("/api/auth/mfa/factors/" + encodeURIComponent(factor.id), { method: "DELETE" });
-    }
-    const enrollment = await api("/api/auth/mfa/enroll", { method: "POST", body: JSON.stringify({}) });
-    const factorId = enrollment.id || enrollment.factor?.id;
-    const qrCode = enrollment.totp?.qr_code || enrollment.totp?.qrCode || "";
-    const secret = enrollment.totp?.secret || "";
-    if (!factorId || !qrCode) throw new Error("Supabase did not return the authenticator QR code.");
-    showAdminMfaGate({ mode: "enroll", factorId, qrCode, secret });
-    return false;
-  } catch (error) {
-    showAdminMfaGate({ mode: "error", factorId: "", message: "Security setup could not continue: " + error.message + " Sign out and retry, or contact support." });
-    return false;
-  }
-}
-
 async function loadWorkspace() {
   const user = await api("/api/auth/user");
-  if (!(await ensurePlatformAdminMfa(user))) return;
   const memberships = await api("/api/organizations");
   startRouterPaymentRefresh();
   if (window.EAMChat) await window.EAMChat.start(user, memberships);
@@ -792,40 +633,22 @@ async function loadWorkspace() {
             body: JSON.stringify({ device_id: pairRouterSelect.value })
           });
           if (!pairing.installer_script) throw new Error("The configured router installer was not returned.");
-          const importCommand = "/import file-name=eam-wifi-agent.rsc";
           setupPanel.replaceChildren();
           const title = document.createElement("strong");
-          title.textContent = "Secure MikroTik pairing is ready";
+          title.textContent = "MikroTik connection code is ready";
           const warning = document.createElement("p");
-          warning.textContent = "Your private installer is ready. Download the .rsc file now; its one-time pairing credential expires at " + new Date(pairing.expires_at).toLocaleString() + ".";
-          const download = document.createElement("button");
-          download.type = "button";
-          download.className = "primary";
-          download.textContent = "Download installer file (.rsc)";
-          download.addEventListener("click", () => {
-            const installerBlob = new Blob([pairing.installer_script], { type: "application/octet-stream" });
-            const installerUrl = URL.createObjectURL(installerBlob);
-            const fileLink = document.createElement("a");
-            fileLink.href = installerUrl;
-            fileLink.download = "eam-wifi-agent.rsc";
-            fileLink.rel = "noopener";
-            fileLink.style.display = "none";
-            document.body.append(fileLink);
-            fileLink.click();
-            fileLink.remove();
-            window.setTimeout(() => URL.revokeObjectURL(installerUrl), 60000);
-            download.textContent = "Download installer again";
-          });
+          warning.textContent = "This private code expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy it now and paste it once into MikroTik WebFig → Terminal.";
           const command = document.createElement("textarea");
-          command.readOnly = true; command.rows = 2; command.value = importCommand;
+          command.readOnly = true; command.rows = 10; command.value = pairing.installer_script;
+          command.setAttribute("aria-label", "Private EAM-WIFI MikroTik setup script");
           const copy = document.createElement("button");
-          copy.type = "button"; copy.className = "secondary"; copy.textContent = "Copy import command";
+          copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy MikroTik setup code";
           copy.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(importCommand); copy.textContent = "Copied"; }
-            catch { command.focus(); command.select(); copy.textContent = "Select and copy command"; }
+            try { await navigator.clipboard.writeText(pairing.installer_script); copy.textContent = "Copied — paste into Terminal"; }
+            catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
           });
           const details = document.createElement("p");
-          details.textContent = "IMPORTANT: Do not copy or paste the installer source into Terminal. Tap Download installer file (.rsc) to save it on your phone. Then open MikroTik WebFig → Files → Upload and select eam-wifi-agent.rsc. After the file appears in Files, open Terminal and run the import command shown above. The dashboard cannot upload directly into your router; WebFig performs that local upload. The router must already have working ISP internet, DNS, DHCP and a Hotspot server. The installer creates the agent and a 15-second scheduler; it does not configure the ISP, Wi-Fi or Hotspot. Allow outbound HTTPS port 443 and the EAM-WIFI walled garden. Configure Hotspot login-by=http-pap or HTTPS with a valid router certificate. Exclude Hotspot users from FastTrack so rate limits work. Never expose RouterOS API or Winbox to the public internet.";
+          details.textContent = "Simple setup: (1) Make sure MikroTik itself can open the internet. (2) Open WebFig → Terminal. (3) Paste the complete copied code and press Enter. No file download, Files upload or /import command is needed. Keep this code private. It only installs the EAM-WIFI heartbeat/event agent; it does not repair the OLAX internet connection or create DHCP/NAT/Hotspot. Never expose RouterOS API or Winbox to the public internet.";
           const portalTitle = document.createElement("strong");
           portalTitle.textContent = "Captive portal redirect for login.html";
           const selectedRouter = routers.find((router) => router.id === pairRouterSelect.value);
@@ -859,7 +682,7 @@ window.location.replace(portal.toString());
             try { await navigator.clipboard.writeText(gardenCode.value); copyGarden.textContent = "Copied"; }
             catch { gardenCode.focus(); gardenCode.select(); copyGarden.textContent = "Select and copy command"; }
           });
-          setupPanel.append(title, warning, download, command, copy, details, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden);
+          setupPanel.append(title, warning, command, copy, details, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden);
           pairButton.textContent = "Generate a new pairing token";
         } catch (error) {
           setupPanel.textContent = "Pairing failed: " + error.message;
