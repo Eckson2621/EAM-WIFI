@@ -2,6 +2,13 @@
   const APP_NAME = "EAM-WIFI";
   const ACCENT = "#22d3ee";
   const BG = "#101b33";
+  let deferredInstallPrompt = null;
+  /* Capture this event immediately: Chrome may fire it before DOMContentLoaded. */
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+  });
+  window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; });
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
@@ -77,7 +84,6 @@
       <div class="pwa-install-help" id="pwa-install-help" aria-live="polite"></div>`;
     document.body.appendChild(panel);
 
-    let installPrompt = null;
     const action = panel.querySelector("#pwa-install-action");
     const help = panel.querySelector("#pwa-install-help");
     const showHelp = message => {
@@ -85,11 +91,7 @@
       help.classList.add("open");
     };
 
-    window.addEventListener("beforeinstallprompt", event => {
-      event.preventDefault();
-      installPrompt = event;
-      if (!isStandalone()) action.textContent = "Install App · Sakinisha";
-    });
+    if (deferredInstallPrompt && !isStandalone()) action.textContent = "Install App · Sakinisha";
     window.addEventListener("appinstalled", () => {
       action.textContent = "App imesakinishwa";
       action.disabled = true;
@@ -115,19 +117,20 @@
         return;
       }
 
-      if (installPrompt) {
+      if (deferredInstallPrompt) {
         try {
-          await installPrompt.prompt();
-          const result = await installPrompt.userChoice;
-          installPrompt = null;
+          const promptEvent = deferredInstallPrompt;
+          deferredInstallPrompt = null;
+          await promptEvent.prompt();
+          const result = await promptEvent.userChoice;
           if (result && result.outcome === "accepted") {
             action.textContent = "Inasakinishwa…";
-            showHelp("Fuata ujumbe wa simu kukamilisha usakinishaji.");
+            showHelp("Chrome imekubali usakinishaji. Subiri ikamilishe, kisha fungua EAM-WIFI kupitia icon mpya.");
           } else {
-            showHelp("Usakinishaji haukukubaliwa. Unaweza kubonyeza Install App tena au kutumia menyu ya Chrome.");
+            showHelp("Chrome haikupokea ombi la usakinishaji. Fungua menyu ya Chrome (⋮) kisha chagua Install app au Add to Home screen.");
           }
         } catch (_) {
-          showHelp("Chrome haikuanzisha usakinishaji. Fungua menyu ya nukta tatu (⋮), kisha chagua Install app au Add to Home screen.");
+          showHelp("Chrome haikuanzisha dirisha la usakinishaji. Fungua menyu ya nukta tatu (⋮), chagua Install app au Add to Home screen, kisha thibitisha Install.");
         }
         return;
       }
