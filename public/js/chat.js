@@ -188,7 +188,7 @@
     realtimeStatus = "CONNECTING";
     try {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm");
-      const client = createClient("https://jvzjzmfnxytryzpylrqj.supabase.co", "sb_publishable_Ajn7XOxAkv00DmrXOG-YDA__-b2FVt8", {
+      const client = createClient("https://pzgnnjwmwylkmikcxwmf.supabase.co", "sb_publishable_1jZy2d-qVJOiCZvHoB6-ow_AytoxBA2", {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         realtime: { params: { eventsPerSecond: 10 } }
       });
