@@ -7,5 +7,5 @@ directory = "./public"
 binding = "ASSETS"
 
 [vars]
-SUPABASE_URL = "https://pzgnnjwmwylkmikcxwmf.supabase.co"
-SUPABASE_PUBLISHABLE_KEY = "sb_publishable_1jZy2d-qVJOiCZvHoB6-ow_AytoxBA2"
+SUPABASE_URL = "https://jvzjzmfnxytryzpylrqj.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Ajn7XOxAkv00DmrXOG-YDA__-b2FVt8"
