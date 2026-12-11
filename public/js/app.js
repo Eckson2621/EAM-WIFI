@@ -655,14 +655,14 @@ async function loadWorkspace() {
             ':if ([:len [/ip hotspot walled-garden find where dst-host="mikro.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow }',
             '# EAM-WIFI heartbeat/event agent follows'
           ].join("\n");
-          const setupScript = networkBootstrap + "\n" + pairing.installer_script;
+          const setupScript = pairing.installer_command || (networkBootstrap + "\n" + pairing.installer_script);
           setupPanel.replaceChildren();
           const title = document.createElement("strong");
           title.textContent = "STEP 1 — Copy the single MikroTik installer";
           const warning = document.createElement("p");
-          warning.textContent = "This private installer expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy it once, then paste it once into MikroTik WebFig → Terminal.";
+          warning.textContent = "This private one-time installer expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy once and paste once into MikroTik WebFig → Terminal. It configures ether1 WAN, then securely downloads and installs the agent.";
           const command = document.createElement("textarea");
-          command.readOnly = true; command.rows = 14; command.value = setupScript;
+          command.readOnly = true; command.rows = 6; command.value = setupScript;
           command.setAttribute("aria-label", "Private EAM-WIFI MikroTik setup script");
           const copy = document.createElement("button");
           copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy ONE MikroTik command";
@@ -671,7 +671,7 @@ async function loadWorkspace() {
             catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
           });
           const details = document.createElement("p");
-          details.textContent = "Before pasting: OLAX MT30 must already have working mobile internet and connect to MikroTik ether1. You do NOT enter or send your MikroTik admin password or WinBox login to EAM-WIFI: the selected router receives a one-time device token. This ONE command prepares the ether1 WAN DHCP/NAT, preserves existing DNS servers, allows router DNS for clients, adds the EAM-WIFI portal exception and installs the secure outbound Agent. It does not reset your LAN, DHCP server, Hotspot, customer accounts or TP-Link. Paste once in WebFig → Terminal. Then check /ping 1.1.1.1 and /ping google.com. If OLAX has no internet, the installer cannot create it. Never expose RouterOS API or Winbox to the public internet. Treat the generated script as a password: do not share screenshots or forward it to anyone.";
+          details.textContent = "Connect OLAX MT30 LAN to MikroTik ether1 and make sure the OLAX SIM has an active data bundle. Paste this one short command in WebFig → Terminal. It configures WAN DHCP/NAT, then downloads the private agent over HTTPS and installs the 15-second heartbeat automatically. Existing LAN, DHCP, Hotspot, customer accounts and TP-Link settings are preserved. No MikroTik admin password or WinBox access is sent to EAM-WIFI. Keep this installer private. If OLAX itself has no mobile internet, the router cannot reach the installer download.";
           const verifyTitle = document.createElement("strong");
           verifyTitle.textContent = "STEP 2 — Verify that MikroTik is talking to EAM-WIFI";
           const verifyText = document.createElement("p");
