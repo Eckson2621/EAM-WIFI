@@ -37,6 +37,6 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::GitHub Actions secret WIFI_BUILD_TOKEN or CLOUDFLARE_API_TOKEN is missing."; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Cloudflare account ID is missing."; exit 1; }
       - name: Validate Worker configuration
-        run: npx --yes wrangler@4 deploy --dry-run --name wifi
+        run: npx --yes wrangler@4 deploy --dry-run --name mikro
       - name: Deploy wifi Worker and static assets
-        run: npx --yes wrangler@4 deploy --name wifi
+        run: npx --yes wrangler@4 deploy --name mikro
