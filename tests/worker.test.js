@@ -382,7 +382,7 @@ test("MikroTik agent template avoids invalid empty array literals", async () => 
   const template = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
   assert.match(template, /:local resultPayload \[:toarray ""\]/);
   assert.doesNotMatch(template, /:local resultPayload \{\}/);
-  assert.match(template, /:local authHeader \("Authorization: Bearer " \. \$EAM_WIFI_TOKEN\)/);
+  assert.match(template, /:local authHeader \("Authorization: Bearer " \. \$EAMWIFITOKEN\)/);
   assert.doesNotMatch(template, /Content-Type: application\/json/);
   assert.doesNotMatch(template, /http-header-field=\$jsonHeaders/);
 });
