@@ -18,7 +18,7 @@ A router LAN address such as `192.168.88.1` is private and cannot be reached dir
 ## Implemented pairing and connector foundation
 
 1. An authenticated business owner requests a one-time pairing challenge from EAM-WIFI.
-2. The Worker generates a 256-bit random credential with a 10-minute initial pairing window.
+2. The Worker generates a 256-bit random credential with a 15-minute initial pairing window.
 3. Only the SHA-256 credential hash is stored in restricted `private.router_device_credentials`.
 4. The router-side RouterOS script initiates outbound HTTPS heartbeat and event polling to the Worker.
 5. The Worker authenticates the router by credential hash, queues events and accepts authenticated acknowledgements.
