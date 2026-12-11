@@ -273,12 +273,14 @@ function createRouterPaymentNotice(router, organizationRouters = []) {
   const raw = router.router_subscriptions;
   const sub = Array.isArray(raw) ? raw[0] : raw;
   const now = Date.now();
-  const paid = sub && sub.status === "active" && sub.expires_at && new Date(sub.expires_at).getTime() > now;
+  const trialExpiry = sub?.trial_expires_at ? new Date(sub.trial_expires_at).getTime() : 0;
+  const paidExpiry = sub?.expires_at ? new Date(sub.expires_at).getTime() : 0;
+  const hasPaidTerm = Boolean(paidExpiry && (!trialExpiry || paidExpiry > trialExpiry));
+  const paid = Boolean(sub?.status === "active" && paidExpiry > now && hasPaidTerm);
   if (paid) return null;
-  const trialExpiry = sub && sub.trial_expires_at ? new Date(sub.trial_expires_at).getTime() : 0;
-  const trialStarted = Boolean(sub && sub.trial_started_at);
-  const trialRunning = trialExpiry > now;
-  const paidExpired = Boolean(sub?.status === "active" && !paid);
+  const trialStarted = Boolean(sub?.trial_started_at);
+  const trialRunning = trialExpiry > now && !hasPaidTerm;
+  const paidExpired = Boolean(sub?.status === "active" && trialStarted && !trialRunning && !paid);
   const otherTrialRouter = organizationRouters.find((candidate) => {
     if (candidate.id === router.id) return false;
     const candidateRaw = candidate.router_subscriptions;
@@ -949,14 +951,17 @@ async function loadPlatformRouters() {
         return Boolean(candidateSub?.trial_started_at);
       });
       const trialExpiry = sub?.trial_expires_at ? new Date(sub.trial_expires_at) : null;
-      const trialActive = Boolean(trialExpiry && trialExpiry > new Date());
-      const paidActive = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date();
+      const paidExpiry = sub?.expires_at ? new Date(sub.expires_at) : null;
+      const hasPaidTerm = Boolean(paidExpiry && (!trialExpiry || paidExpiry > trialExpiry));
+      const trialActive = Boolean(trialExpiry && trialExpiry > new Date() && !hasPaidTerm);
+      const paidActive = Boolean(sub?.status === "active" && paidExpiry && paidExpiry > new Date() && hasPaidTerm);
       const name = document.createElement("strong"); name.textContent = `${org?.name || "Business"} — ${router.name || router.model || "Router"}`;
       const meta = document.createElement("small");
       const status = paidActive ? "ACTIVE" : trialActive ? "TRIAL" : sub?.trial_started_at ? "TRIAL EXPIRED" : (sub?.status === "active" ? "EXPIRED" : String(sub?.status || "PENDING").toUpperCase());
       const trialState = trialActive ? " · 14-day trial until " + trialExpiry.toLocaleString()
         : sub?.trial_started_at ? " · 14-day trial already used" : "";
-      meta.textContent = `${site?.name || "No site"} · ${router.vendor || "Unknown brand"} · ${org?.contact_phone || "No phone"} · ${status}${trialState} · ${sub?.expires_at ? "Paid expiry " + new Date(sub.expires_at).toLocaleDateString() : "No paid term"} · TSh 7,500/month`;
+      const expiryLabel = hasPaidTerm ? "Paid expiry " + paidExpiry.toLocaleDateString() : trialActive ? "Trial expiry " + trialExpiry.toLocaleDateString() : "No paid term";
+      meta.textContent = `${site?.name || "No site"} · ${router.vendor || "Unknown brand"} · ${org?.contact_phone || "No phone"} · ${status}${trialState} · ${expiryLabel} · TSh 7,500/month`;
       info.append(name, meta);
       const controls = document.createElement("div"); controls.className = "stack";
       const period = document.createElement("small"); period.textContent = "Billing period: 1 month · TSh 7,500 per router";
@@ -980,7 +985,7 @@ async function loadPlatformRouters() {
           }
         });
         controls.append(grantTrial);
-      } else if (orgTrialRouter) {
+      } else if (orgTrialRouter && !paidActive) {
         const usedRaw = orgTrialRouter.router_subscriptions;
         const usedSub = Array.isArray(usedRaw) ? usedRaw[0] : usedRaw;
         trialMessage.textContent = orgTrialRouter.id === router.id
@@ -1371,7 +1376,7 @@ $("business-form").addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify(values)
     });
-    setPlatformCallNotice($("business-message"), "Business registration is free and submitted. One router may receive a 14-day trial after Super Admin approval. Wait for approval before selling vouchers; additional routers cost TSh 7,500 per month.");
+    setPlatformCallNotice($("business-message"), "Business registration is free and active. One router receives an automatic 14-day trial; pair it and bring it online before selling vouchers. Additional routers cost TSh 7,500 per month.");
     $("business-message").style.color = "#26734d";
     $("business-form").reset();
     await loadWorkspace();
