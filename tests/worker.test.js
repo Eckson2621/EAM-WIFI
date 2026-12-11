@@ -223,11 +223,11 @@ test("EAM-WIFI source has no authenticator verification UI or leftover migration
   }
 });
 
-test("PWA release publishes v24 and force-refreshes all older shells", async () => {
+test("PWA release publishes v25 and force-refreshes all older shells", async () => {
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v24"/);
-  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=23/);
-  assert.match(sw, /cacheVersion\(CACHE_NAME\)===24/);
+  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v25"/);
+  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=24/);
+  assert.match(sw, /cacheVersion\(CACHE_NAME\)===25/);
 });
 
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
