@@ -202,13 +202,13 @@ test("retired authenticator endpoints are no longer exposed and never contact Su
     ];
     for (const request of routes) {
       const response = await worker.fetch(request, { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-      assert.equal(response.status, 401);
+      assert.equal(response.status, 404);
     }
     assert.equal(called, false);
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("Authenticator MFA endpoints proxy Supabase factors, challenge and six-digit verification securely", async () => {
+test("platform admin authorization no longer requires an AAL2 Authenticator session", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
@@ -249,11 +249,11 @@ test("platform admin authorization requires an AAL2 Authenticator session", asyn
   assert.match(sql, /is_active\s*=\s*true/i);
 });
 
-test("Authenticator security release forces pinned v16 PWA shells to v17", async () => {
+test("no-Authenticator release forces pinned v18 PWA shells to v19", async () => {
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v17"/);
-  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=16/);
-  assert.match(sw, /cacheVersion\(CACHE_NAME\)===17/);
+  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v19"/);
+  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=18/);
+  assert.match(sw, /cacheVersion\(CACHE_NAME\)===19/);
 });
 
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
