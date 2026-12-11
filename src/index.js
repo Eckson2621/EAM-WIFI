@@ -370,6 +370,16 @@ async function handleApi(request, env) {
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
     const organizationId = String(input.organization_id || "");
     const deviceId = String(input.device_id || "");
+    const routerConfig = input.router_config && typeof input.router_config === "object" ? input.router_config : {};
+    const safeInterface = (value) => /^[A-Za-z0-9_.-]{1,32}$/.test(String(value || ""));
+    const routerModel = String(routerConfig.model || "").trim().slice(0, 80);
+    const routerOsVersion = String(routerConfig.routeros_version || "").trim().slice(0, 30);
+    const wanInterface = String(routerConfig.wan_interface || "");
+    const lanInterface = String(routerConfig.lan_interface || "");
+    const hotspotInterface = String(routerConfig.hotspot_interface || "");
+    if (!routerModel || !routerOsVersion || !safeInterface(wanInterface) || !safeInterface(lanInterface) || !safeInterface(hotspotInterface)) {
+      return json({ error: "Complete router model, RouterOS version, WAN, LAN and Hotspot interface details are required." }, 400);
+    }
     if (deviceId ? !/^[0-9a-f-]{36}$/i.test(deviceId) : !/^[0-9a-f-]{36}$/i.test(organizationId)) {
       return json({ error: "A valid router device_id is required." }, 400);
     }
@@ -395,23 +405,18 @@ async function handleApi(request, env) {
     const installerTemplate = await installerResponse.text();
     if (!installerTemplate.includes("__EAM_WIFI_TOKEN__")) return json({ error: "Router installer template is invalid." }, 500);
     const installerScript = installerTemplate.replaceAll("__EAM_WIFI_TOKEN__", deviceToken);
+    const interfaceCheck = (name, label) => ':if ([:len [/interface find where name="' + name + '"]] = 0) do={ :error "EAM-WIFI: configured ' + label + ' interface was not found" }';
     const installerCommand = [
-      '# EAM-WIFI one-paste installer · MikroTik RouterOS 7 · OLAX MT30 on ether1',
-      '# Keeps existing LAN, DHCP, Hotspot and TP-Link settings.',
-      ':if ([:len [/ip dhcp-client find where interface=ether1]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" } else={ /ip dhcp-client set [find where interface=ether1] add-default-route=yes use-peer-dns=no disabled=no }',
-      ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
-      ':if ([:len [/ip dns get servers]] = 0) do={ /ip dns set servers=1.1.1.1,8.8.8.8 }',
-      '/ip dns set allow-remote-requests=yes',
+      interfaceCheck(wanInterface, "WAN"),
+      interfaceCheck(lanInterface, "LAN"),
+      interfaceCheck(hotspotInterface, "Hotspot"),
       ':if ([:len [/ip hotspot walled-garden find where dst-host="mikro.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow }',
-      ':delay 5s',
       '/tool fetch url="https://mikro.eckson.workers.dev/api/router/installer" http-method=get http-header-field="Authorization: Bearer '+deviceToken+'" dst-path="eam-wifi-agent.rsc" check-certificate=yes',
       ':delay 2s',
-      ':onerror validationError in={ /import file-name="eam-wifi-agent.rsc" verbose=yes dry-run } do={ :log error ("EAM-WIFI installer validation failed: " . $validationError); :error "Installation stopped safely; the previous agent was not replaced." }',
       '/import file-name="eam-wifi-agent.rsc"',
-      '/file remove [find where name="eam-wifi-agent.rsc"]',
-      ':log info "EAM-WIFI one-paste installer completed; check router log for heartbeat."'
-    ].join("\n");
-    return json({ ok: true, expires_at: expiresAt, pairing, installer_command: installerCommand, installer_script: installerScript });
+      '/file remove [find where name="eam-wifi-agent.rsc"]'
+    ].join("; ");
+    return json({ ok: true, expires_at: expiresAt, pairing, router_config: { model: routerModel, routeros_version: routerOsVersion, wan_interface: wanInterface, lan_interface: lanInterface, hotspot_interface: hotspotInterface }, installer_command: installerCommand, installer_script: installerScript });
   }
 
 
