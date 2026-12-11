@@ -547,7 +547,7 @@ async function loadWorkspace() {
           <label>Hotspot/site name<input name="site_name" required minlength="2" maxlength="100" placeholder="Branch or location name"></label>
           <label>Site address<input name="site_address" maxlength="200" placeholder="Optional address"></label>
           <label>Router name<input name="router_name" required minlength="2" maxlength="100" placeholder="Router 2"></label>
-          <label>Router brand<select name="router_vendor"><option value="mikrotik">MikroTik</option><option value="ubiquiti">Ubiquiti</option><option value="tp_link">TP-Link</option><option value="huawei">Huawei</option><option value="other">Other</option></select></label>
+          <label>Router brand<select name="router_vendor" required><option value="" selected disabled>Chagua aina ya router</option><option value="mikrotik">MikroTik</option><option value="ubiquiti">Ubiquiti</option><option value="tp_link">TP-Link</option><option value="huawei">Huawei</option><option value="other">Other</option></select></label>
           <label>Router model<input name="router_model" maxlength="100" placeholder="Optional model"></label>
           <p class="muted small" data-compat-note role="status">MikroTik pilot: exact model and firmware testing required before automatic voucher activation.</p>
           <div class="package-form-actions"><button class="primary" type="submit">Register router</button><small class="muted" data-feedback>One router per business may receive a 14-day trial after Super Admin approval. Other routers cost TSh 7,500 per month.</small></div>
@@ -636,11 +636,11 @@ async function loadWorkspace() {
       routerConfigForm.className = "stack";
       routerConfigForm.innerHTML = `
         <p><strong>MikroTik connection details · Taarifa za kuunganisha</strong></p>
-        <label>Router model<input name="model" value="RB750Gr3 (hEX)" maxlength="80" required></label>
-        <label>RouterOS version<input name="routeros_version" value="7.20.8" maxlength="30" required></label>
-        <label>WAN interface<input name="wan_interface" value="ether1" maxlength="32" required></label>
-        <label>LAN interface / bridge<input name="lan_interface" value="bridge" maxlength="32" required></label>
-        <label>Hotspot interface<input name="hotspot_interface" value="bridge" maxlength="32" required></label>
+        <label>Router model<input name="model" placeholder="Andika model ya router" maxlength="80" required></label>
+        <label>RouterOS version<input name="routeros_version" placeholder="Andika toleo la RouterOS" maxlength="30" required></label>
+        <label>WAN interface<input name="wan_interface" placeholder="Andika interface ya WAN" maxlength="32" required></label>
+        <label>LAN interface / bridge<input name="lan_interface" placeholder="Andika interface ya LAN" maxlength="32" required></label>
+        <label>Hotspot interface<input name="hotspot_interface" placeholder="Andika interface ya Hotspot" maxlength="32" required></label>
         <p class="muted small">Usiweke password ya router hapa. Mfumo hautabadilisha LAN, DHCP, Wi-Fi au NAT yako iliyopo; taarifa hizi hutumika kuthibitisha router na interfaces kabla ya kutoa command.</p>`;
       configButton.addEventListener("click", () => {
         const opening = setupPanel.classList.contains("hidden");
