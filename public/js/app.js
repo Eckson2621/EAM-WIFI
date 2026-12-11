@@ -642,52 +642,34 @@ async function loadWorkspace() {
             method: "POST",
             body: JSON.stringify({ device_id: pairRouterSelect.value })
           });
-          if (!pairing.installer_script) throw new Error("The configured router installer was not returned.");
-          // Safe, repeat-aware WAN bootstrap for OLAX -> MikroTik. Preserve existing LAN/Hotspot.
-          const networkBootstrap = [
-            '# EAM-WIFI starter: OLAX MT30 LAN -> MikroTik hEX ether1 (WAN)',
-            '# OLAX must already have a working SIM, data bundle and mobile internet.',
-            '# Existing LAN bridge, DHCP server and Hotspot are deliberately not reset.',
-            ':if ([:len [/ip dhcp-client find where interface=ether1]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" } else={ /ip dhcp-client set [find where interface=ether1] add-default-route=yes use-peer-dns=no disabled=no }',
-            ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
-            ':if ([:len [/ip dns get servers]] = 0) do={ /ip dns set servers=1.1.1.1,8.8.8.8 }',
-            '/ip dns set allow-remote-requests=yes',
-            ':if ([:len [/ip hotspot walled-garden find where dst-host="mikro.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow }',
-            '# EAM-WIFI heartbeat/event agent follows'
-          ].join("\n");
-          const setupScript = pairing.installer_command || (networkBootstrap + "\n" + pairing.installer_script);
+          if (!pairing.installer_command) throw new Error("The one-command installer was not returned.");
+          const setupScript = pairing.installer_command;
           setupPanel.replaceChildren();
-          const title = document.createElement("strong");
-          title.textContent = "STEP 1 — Copy the single MikroTik installer";
-          const warning = document.createElement("p");
-          warning.textContent = "This private one-time installer expires at " + new Date(pairing.expires_at).toLocaleString() + ". Copy once and paste once into MikroTik WebFig → Terminal. It configures ether1 WAN, then securely downloads and installs the agent.";
+          const status = document.createElement("p");
+          status.className = "muted small";
+          status.textContent = "Router pairing is ready. Copy the command below and paste it once in MikroTik Terminal.";
           const command = document.createElement("textarea");
-          command.readOnly = true; command.rows = 6; command.value = setupScript;
-          command.setAttribute("aria-label", "Private EAM-WIFI MikroTik setup script");
+          command.readOnly = true; command.rows = 5; command.value = setupScript;
+          command.setAttribute("aria-label", "One-time EAM-WIFI MikroTik installation command");
           const copy = document.createElement("button");
-          copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy ONE MikroTik command";
+          copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy installation command";
           copy.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(setupScript); copy.textContent = "Copied — paste once into Terminal"; }
-            catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
+            try {
+              await navigator.clipboard.writeText(setupScript);
+              copy.textContent = "Copied — paste once in MikroTik Terminal";
+              status.textContent = "Command copied. Paste it once in MikroTik Terminal; keep it private.";
+            } catch {
+              command.focus(); command.select();
+              copy.textContent = "Command selected — copy it";
+              status.textContent = "Clipboard unavailable. Copy the selected command manually.";
+            }
           });
-          const details = document.createElement("p");
-          details.textContent = "Connect OLAX MT30 LAN to MikroTik ether1 and make sure the OLAX SIM has an active data bundle. Paste this one short command in WebFig → Terminal. It configures WAN DHCP/NAT, then downloads the private agent over HTTPS and installs the 15-second heartbeat automatically. Existing LAN, DHCP, Hotspot, customer accounts and TP-Link settings are preserved; the installer preserves existing DNS servers too. No MikroTik admin password or WinBox access is sent to EAM-WIFI. Keep this installer private. If OLAX itself has no mobile internet, the router cannot reach the installer download.";
-          const verifyTitle = document.createElement("strong");
-          verifyTitle.textContent = "STEP 2 — Verify that MikroTik is talking to EAM-WIFI";
-          const verifyText = document.createElement("p");
-          verifyText.textContent = "After pasting, wait about 30 seconds, then run these read-only checks in Terminal. The scheduler should exist and the log should show the EAM-WIFI connector heartbeat/event check. Refresh this EAM-WIFI dashboard to see ONLINE (the dashboard may take up to two minutes to update).";
-          const verifyCode = document.createElement("textarea");
-          verifyCode.readOnly = true; verifyCode.rows = 5;
-          verifyCode.value = '/system scheduler print detail where name="eam-wifi-agent"\n/system script print where name="eam-wifi-agent"\n/log print where message~"EAM-WIFI"\n/ping 1.1.1.1 count=4\n/ping mikro.eckson.workers.dev count=4';
-          const copyVerify = document.createElement("button");
-          copyVerify.type = "button"; copyVerify.className = "secondary"; copyVerify.textContent = "Copy verification commands";
-          copyVerify.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(verifyCode.value); copyVerify.textContent = "Copied verification commands"; }
-            catch { verifyCode.focus(); verifyCode.select(); copyVerify.textContent = "Select and copy commands"; }
-          });
-          const verifyNote = document.createElement("p");
-          verifyNote.className = "muted small";
-          verifyNote.textContent = "If the scheduler is missing, installation did not finish. If ping to 1.1.1.1 fails, fix OLAX/WAN first. If internet works but the dashboard stays offline, check the EAM-WIFI log for certificate, DNS or authentication errors. Never post the generated token or full installer script in support messages.";
+          const note = document.createElement("p");
+          note.className = "muted small";
+          note.textContent = "No token, Worker URL, router password or repeated settings need to be entered. The installer preserves your existing LAN, DHCP, Hotspot and TP-Link configuration. OLAX MT30 must have working internet and connect to MikroTik ether1.";
+          const expiry = document.createElement("p");
+          expiry.className = "muted small";
+          expiry.textContent = "Private one-time command expires: " + new Date(pairing.expires_at).toLocaleString() + ".";
           const portalTitle = document.createElement("strong");
           portalTitle.textContent = "Captive portal redirect for login.html";
           const selectedRouter = routers.find((router) => router.id === pairRouterSelect.value);
@@ -756,8 +738,7 @@ window.location.replace(portal.toString());
           const advancedSummary = document.createElement("summary");
           advancedSummary.textContent = "Optional: customer portal and TP-Link EAP110 setup";
           advanced.append(advancedSummary, portalTitle, portalCode, copyPortal, gardenTitle, gardenCode, copyGarden, apTitle, apIntro, ssidLabel, wifiPasswordLabel, apNote, apCopy, finalCheck);
-          setupPanel.append(title, warning, command, copy, details, verifyTitle, verifyText, verifyCode, copyVerify, verifyNote, advanced);
-          pairButton.textContent = "Generate a new pairing token";
+          setupPanel.append(status, command, copy, note, expiry, advanced);          pairButton.textContent = "Generate a new pairing token";
         } catch (error) {
           setupPanel.textContent = "Pairing failed: " + error.message;
           pairButton.textContent = "Retry router pairing";
