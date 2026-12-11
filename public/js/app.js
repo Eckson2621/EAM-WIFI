@@ -436,9 +436,15 @@ async function loadWorkspace() {
   const user = await api("/api/auth/user");
   const memberships = await api("/api/organizations");
   startRouterPaymentRefresh();
-  if (window.EAMChat) await window.EAMChat.start(user, memberships);
   const profile = user.user_metadata || {};
-  const isPlatformAdmin = (user.email || "").toLowerCase() === "mwalimueckson2104@gmail.com";
+  // Ask the protected server endpoint; never decide privileged UI access from a hard-coded email.
+  let isPlatformAdmin = false;
+  try { await api("/api/platform/admin/health"); isPlatformAdmin = true; } catch { isPlatformAdmin = false; }
+  // Chat is optional: a messaging/realtime failure must not prevent the main dashboard from loading.
+  if (window.EAMChat) {
+    try { await window.EAMChat.start(user, memberships, isPlatformAdmin); }
+    catch (error) { console.warn("EAM-WIFI messaging could not start:", error?.message || "unavailable"); }
+  }
   const prefill = (name, value) => {
     const field = $("business-form")?.elements.namedItem(name);
     if (field && value && !field.value) field.value = value;
