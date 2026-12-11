@@ -2,47 +2,55 @@
   const APP_NAME = "EAM-WIFI";
   const ACCENT = "#22d3ee";
   const BG = "#101b33";
+  const isStandalone = () =>
+    window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
   const boot = () => {
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(registration => {
+    let swRegistration = null;
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(registration => {
+        swRegistration = registration;
         const checkForUpdates = () => registration.update().catch(() => {});
         checkForUpdates();
-        window.addEventListener('online', checkForUpdates);
-        document.addEventListener('visibilitychange', () => {
+        window.addEventListener("online", checkForUpdates);
+        document.addEventListener("visibilitychange", () => {
           if (!document.hidden) checkForUpdates();
         });
-      }).catch(error => console.warn(APP_NAME + ' service worker:', error));
+      }).catch(error => console.warn(APP_NAME + " service worker:", error));
     }
-    const workspaceStyle = document.createElement('style');
-    workspaceStyle.textContent = '.eam-wifi-workspace-active .topbar > .brand{display:none!important}';
+
+    const workspaceStyle = document.createElement("style");
+    workspaceStyle.textContent = ".eam-wifi-workspace-active .topbar > .brand{display:none!important}";
     document.head.appendChild(workspaceStyle);
     const syncWorkspaceBrand = () => {
-      const dashboard = document.getElementById('dashboard');
-      const admin = document.getElementById('platform-admin');
-      const active = !!((dashboard && !dashboard.classList.contains('hidden')) || (admin && !admin.classList.contains('hidden')));
-      document.body.classList.toggle('eam-wifi-workspace-active', active);
+      const dashboard = document.getElementById("dashboard");
+      const admin = document.getElementById("platform-admin");
+      const active = !!((dashboard && !dashboard.classList.contains("hidden")) || (admin && !admin.classList.contains("hidden")));
+      document.body.classList.toggle("eam-wifi-workspace-active", active);
     };
-    ['dashboard','platform-admin'].forEach(id => {
+    ["dashboard", "platform-admin"].forEach(id => {
       const node = document.getElementById(id);
-      if (node) new MutationObserver(syncWorkspaceBrand).observe(node, { attributes:true, attributeFilter:['class'] });
+      if (node) new MutationObserver(syncWorkspaceBrand).observe(node, { attributes: true, attributeFilter: ["class"] });
     });
     syncWorkspaceBrand();
-    if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) return;
-    document.querySelectorAll('.brand, .admin-brand').forEach(node => {
-      if (node.querySelector('.pwa-brand-icon')) return;
-      const img = document.createElement('img');
-      img.className = 'pwa-brand-icon';
-      img.src = '/icons/app-icon.png';
-      img.alt = '';
-      img.setAttribute('aria-hidden', 'true');
+
+    document.querySelectorAll(".brand, .admin-brand").forEach(node => {
+      if (node.querySelector(".pwa-brand-icon")) return;
+      const img = document.createElement("img");
+      img.className = "pwa-brand-icon";
+      img.src = "/icons/app-icon.png";
+      img.alt = "";
+      img.setAttribute("aria-hidden", "true");
       node.prepend(img);
     });
-    if (document.getElementById('pwa-install-panel')) return;
-    const style = document.createElement('style');
+
+    if (document.getElementById("pwa-install-panel")) return;
+    const style = document.createElement("style");
     style.textContent = `
       .pwa-brand-icon{width:30px;height:30px;object-fit:contain;vertical-align:middle;flex:0 0 auto;margin-right:8px}
-      .pwa-install-panel{position:fixed;right:14px;bottom:14px;z-index:99999;width:min(310px,calc(100vw - 28px));padding:13px 14px;border:1px solid #dbe3ec;border-radius:16px;background:#fff;color:#172033;box-shadow:0 12px 40px #0002;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
-      .pwa-install-logo{display:block;width:100%;height:44px;object-fit:contain;object-position:left center;margin:0 0 8px}\n      .pwa-install-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+      .pwa-install-panel{position:fixed;right:14px;bottom:14px;z-index:2147483001;width:min(310px,calc(100vw - 28px));padding:13px 14px;border:1px solid #dbe3ec;border-radius:16px;background:#fff;color:#172033;box-shadow:0 12px 40px #0002;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+      .pwa-install-logo{display:block;width:100%;height:44px;object-fit:contain;object-position:left center;margin:0 0 8px}
+      .pwa-install-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}
       .pwa-install-head img{width:38px;height:38px;border-radius:10px;background:${BG};padding:3px}
       .pwa-install-title{font-weight:800;font-size:14px}
       .pwa-install-sub{font-size:12px;color:#64748b}
@@ -53,42 +61,85 @@
       @media(max-width:480px){.pwa-install-panel{right:10px;bottom:10px}}
     `;
     document.head.appendChild(style);
-    const panel = document.createElement('aside');
-    panel.id = 'pwa-install-panel';
-    panel.className = 'pwa-install-panel';
+
+    const installed = isStandalone();
+    const panel = document.createElement("aside");
+    panel.id = "pwa-install-panel";
+    panel.className = "pwa-install-panel";
     panel.innerHTML = `
       <button type="button" class="pwa-install-close" aria-label="Close install panel">×</button>
-      <img class="pwa-install-logo" src="/icons/app-icon.png" alt="App logo"><div class="pwa-install-head"><img src="/icons/app-icon.png" alt=""><div><div class="pwa-install-title">Install ${APP_NAME}</div><div class="pwa-install-sub">Sakinisha kwenye simu au kompyuta</div></div></div>
-      <button type="button" class="pwa-install-btn" id="pwa-install-action">Install App · Sakinisha</button>
-      <div class="pwa-install-help" id="pwa-install-help"></div>`;
+      <img class="pwa-install-logo" src="/icons/app-icon.png" alt="App logo">
+      <div class="pwa-install-head"><img src="/icons/app-icon.png" alt=""><div>
+        <div class="pwa-install-title">${installed ? APP_NAME + " imesakinishwa" : "Install " + APP_NAME}</div>
+        <div class="pwa-install-sub">${installed ? "App iko kwenye kifaa hiki. Unaweza kuangalia masasisho." : "Sakinisha kwenye simu au kompyuta"}</div>
+      </div></div>
+      <button type="button" class="pwa-install-btn" id="pwa-install-action">${installed ? "Angalia masasisho · Check updates" : "Install App · Sakinisha"}</button>
+      <div class="pwa-install-help" id="pwa-install-help" aria-live="polite"></div>`;
     document.body.appendChild(panel);
+
     let installPrompt = null;
-    const action = panel.querySelector('#pwa-install-action');
-    const help = panel.querySelector('#pwa-install-help');
-    window.addEventListener('beforeinstallprompt', event => {
+    const action = panel.querySelector("#pwa-install-action");
+    const help = panel.querySelector("#pwa-install-help");
+    const showHelp = message => {
+      help.textContent = message;
+      help.classList.add("open");
+    };
+
+    window.addEventListener("beforeinstallprompt", event => {
       event.preventDefault();
       installPrompt = event;
-      action.textContent = 'Install App · Sakinisha';
+      if (!isStandalone()) action.textContent = "Install App · Sakinisha";
     });
-    window.addEventListener('appinstalled', () => {
-      panel.innerHTML = '<strong>' + APP_NAME + ' imewekwa kwenye kifaa chako.</strong>';
-      setTimeout(() => panel.remove(), 3500);
+    window.addEventListener("appinstalled", () => {
+      action.textContent = "App imesakinishwa";
+      action.disabled = true;
+      showHelp("EAM-WIFI imeongezwa kwenye kifaa chako. Fungua app kupitia icon yake.");
     });
-    action.addEventListener('click', async () => {
-      if (installPrompt) {
-        installPrompt.prompt();
-        const result = await installPrompt.userChoice;
-        installPrompt = null;
-        if (result && result.outcome === 'accepted') action.textContent = 'Inasakinishwa…';
+
+    action.addEventListener("click", async () => {
+      if (isStandalone()) {
+        action.disabled = true;
+        action.textContent = "Inaangalia masasisho…";
+        help.classList.remove("open");
+        try {
+          const registration = swRegistration || await navigator.serviceWorker.getRegistration("/");
+          if (registration) await registration.update();
+          window.dispatchEvent(new Event("online"));
+          showHelp("Ukaguzi wa masasisho umeanzishwa. Ikiwa toleo jipya limetolewa, ujumbe wa Kubali na Update utaonekana.");
+        } catch (_) {
+          showHelp("Imeshindikana kuangalia sasa. Hakikisha intaneti ipo kisha jaribu tena.");
+        } finally {
+          action.disabled = false;
+          action.textContent = "Angalia masasisho · Check updates";
+        }
         return;
       }
-      help.classList.toggle('open');
-      help.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-        ? 'iPhone/iPad: fungua Share, kisha chagua Add to Home Screen.'
-        : 'Chrome: gusa menyu ya nukta tatu (⋮), kisha chagua Install app au Add to Home screen. Kama chaguo halionekani, fungua tovuti kwa Chrome na uhakikishe mtandao upo.';
+
+      if (installPrompt) {
+        try {
+          await installPrompt.prompt();
+          const result = await installPrompt.userChoice;
+          installPrompt = null;
+          if (result && result.outcome === "accepted") {
+            action.textContent = "Inasakinishwa…";
+            showHelp("Fuata ujumbe wa simu kukamilisha usakinishaji.");
+          } else {
+            showHelp("Usakinishaji haukukubaliwa. Unaweza kubonyeza Install App tena au kutumia menyu ya Chrome.");
+          }
+        } catch (_) {
+          showHelp("Chrome haikuanzisha usakinishaji. Fungua menyu ya nukta tatu (⋮), kisha chagua Install app au Add to Home screen.");
+        }
+        return;
+      }
+
+      showHelp(/iPhone|iPad|iPod/i.test(navigator.userAgent)
+        ? "iPhone/iPad: fungua Share, kisha chagua Add to Home Screen."
+        : "Android: fungua ukurasa huu kwa Chrome, gusa menyu ya nukta tatu (⋮), kisha chagua Install app au Add to Home screen. Kama chaguo halionekani, hakikisha intaneti ipo na ukurasa umefunguka moja kwa moja kwenye Chrome.");
     });
-    panel.querySelector('.pwa-install-close').addEventListener('click', () => panel.remove());
+
+    panel.querySelector(".pwa-install-close").addEventListener("click", () => panel.remove());
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 })();
