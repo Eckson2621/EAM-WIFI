@@ -36,7 +36,12 @@ test("owner pairing UI presents one minimal copy-once MikroTik installer", async
   assert.match(app, /name="wan_interface"/);
   assert.match(app, /name="lan_interface"/);
   assert.match(app, /name="hotspot_interface"/);
-  assert.match(app, /Generate short connection command/);
+  assert.match(app, /MikroTik details · Taarifa za MikroTik/);
+  assert.match(app, /Connect MikroTik · Unganisha MikroTik/);
+  assert.doesNotMatch(app, /value="RB750Gr3 \(hEX\)"/);
+  assert.doesNotMatch(app, /value="7\.20\.8"/);
+  assert.doesNotMatch(app, /value="ether1"/);
+  assert.doesNotMatch(app, /value="bridge"/);
   assert.match(app, /mikro\.eckson\.workers\.dev/);
   assert.match(app, /const advanced = document\.createElement\("details"\)/);
   assert.doesNotMatch(app, /Copy verification commands/);
@@ -71,7 +76,9 @@ test("one-paste installer dry-runs RouterOS syntax before replacing the current 
 
 test("pairing endpoint validates supplied MikroTik details and returns a compact single-line bootstrap", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(worker, /const routerConfig = input\.router_config/);
+  assert.match(worker, /const nestedRouterConfig = input\.router_config/);
+  assert.match(worker, /nestedRouterConfig\.model \?\? input\.model \?\? input\.router_model/);
+  assert.match(worker, /nestedRouterConfig\.routeros_version \?\? nestedRouterConfig\.router_os_version/);
   assert.match(worker, /safeInterface/);
   assert.match(worker, /routeros_version/);
   assert.match(worker, /interfaceCheck\(wanInterface, "WAN"\)/);
