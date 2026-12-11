@@ -87,19 +87,6 @@ async function isCompromisedPassword(password) {
   });
 }
 
-async function proxyAuthenticatedAuth(request, env, path, bodyOverride) {
-  const token = getToken(request);
-  if (!token) return json({ error: "Authentication required." }, 401);
-  const body = bodyOverride !== undefined
-    ? (bodyOverride === null ? undefined : JSON.stringify(bodyOverride))
-    : (["POST", "PUT", "PATCH"].includes(request.method) ? await request.text() : undefined);
-  const upstream = await supabaseFetch(env, path, { method: request.method, body }, token);
-  return new Response(await upstream.text(), {
-    status: upstream.status,
-    headers: { ...JSON_HEADERS, "cache-control": "no-store" }
-  });
-}
-
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -179,34 +166,6 @@ async function handleApi(request, env) {
     return proxyAuth(request, env, "/auth/v1/signup", "signup");
   }
   if (path === "/api/auth/signin" && request.method === "POST") return proxyAuth(request, env, "/auth/v1/token?grant_type=password", "login");
-  if (path === "/api/auth/mfa/factors" && request.method === "GET") {
-    const token = getToken(request);
-    if (!token) return json({ error: "Authentication required." }, 401);
-    // Supabase's supported List Factors flow reads user.factors from GET /auth/v1/user.
-    // The /rest/v1/auth schema is not exposed by default and must not be queried here.
-    const upstream = await supabaseFetch(env, "/auth/v1/user", { method: "GET" }, token);
-    const responseText = await upstream.text();
-    if (!upstream.ok) return new Response(responseText, { status: upstream.status, headers: JSON_HEADERS });
-    let user;
-    try { user = JSON.parse(responseText); } catch { return json({ error: "Supabase returned an invalid user response while listing MFA factors." }, 502); }
-    const all = Array.isArray(user?.factors) ? user.factors : [];
-    return json({ all, totp: all.filter((factor) => factor.factor_type === "totp" && factor.status === "verified") });
-  }
-  const mfaRoute = path.match(/^\/api\/auth\/mfa\/factors\/([0-9a-f-]{36})\/(challenge|verify)$/i);
-  if (mfaRoute && request.method === "POST") {
-    const [, factorId, action] = mfaRoute;
-    if (action === "challenge") {
-      return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}/challenge`, {});
-    }
-    let input;
-    try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
-    const challengeId = String(input.challenge_id || "");
-    const code = String(input.code || "").replace(/\s/g, "");
-    if (!/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(code)) {
-      return json({ error: "A valid challenge ID and six-digit authenticator code are required." }, 400);
-    }
-    return proxyAuthenticatedAuth(request, env, `/auth/v1/factors/${factorId}/verify`, { challenge_id: challengeId, code });
-  }
   if (path === "/api/auth/logout" && request.method === "POST") {
     const token = getToken(request);
     if (!token) return json({ error: "Authentication required." }, 401);
