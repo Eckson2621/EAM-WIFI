@@ -377,3 +377,9 @@ test("EAM-WIFI package catalogue enforces connected-time quotas and calendar exp
   assert.match(sql, /max_devices[\s\S]*?1/i);
   assert.match(sql, /connected_time/i);
 });
+
+test("MikroTik agent template avoids invalid empty array literals", async () => {
+  const template = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
+  assert.match(template, /:local resultPayload \[:toarray ""\]/);
+  assert.doesNotMatch(template, /:local resultPayload \{\}/);
+});
