@@ -523,8 +523,11 @@ async function loadWorkspace() {
         const routerSubscriptions = routers.map((router) => {
           const raw = router.router_subscriptions;
           const sub = Array.isArray(raw) ? raw[0] : raw;
-          const trialActive = sub?.trial_expires_at && new Date(sub.trial_expires_at) > new Date();
-          const state = sub?.status === "active" && sub.expires_at && new Date(sub.expires_at) > new Date()
+          const trialExpiry = sub?.trial_expires_at ? new Date(sub.trial_expires_at) : null;
+          const paidExpiry = sub?.expires_at ? new Date(sub.expires_at) : null;
+          const hasPaidTerm = Boolean(paidExpiry && (!trialExpiry || paidExpiry > trialExpiry));
+          const trialActive = Boolean(trialExpiry && trialExpiry > new Date() && !hasPaidTerm);
+          const state = sub?.status === "active" && paidExpiry && paidExpiry > new Date() && hasPaidTerm
             ? "ACTIVE" : trialActive ? "TRIAL" : sub?.trial_started_at ? "TRIAL EXPIRED" : (sub?.status === "active" ? "EXPIRED" : String(sub?.status || "PENDING").toUpperCase());
           return `${router.name || "Router"}: ${state} · TSh 7,500/month`;
         });
