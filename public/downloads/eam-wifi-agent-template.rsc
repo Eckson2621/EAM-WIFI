@@ -49,7 +49,7 @@
     :local payload ($event->"event_payload")
     :local success false
     :local errText ""
-    :local resultPayload {}
+    :local resultPayload [:toarray ""]
     :onerror applyErr in={
       :if ($eventType = "voucher_redemption_requested") do={
         :local username ($payload->"username")
