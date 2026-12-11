@@ -120,7 +120,7 @@
         :if ($maxDevices = 1) do={
           /ip hotspot user set [find where name=$username] mac-address=$macAddress
         } else={
-          /ip hotspot user set [find where name=$username] !mac-address
+          /ip hotspot user set [find where name=$username] mac-address=00:00:00:00:00:00
         }
         }
         :set resultPayload {"username"=$username;"profile"=$profileName;"applied"=true;"already_applied"=$alreadyApplied}
