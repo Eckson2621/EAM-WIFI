@@ -1,7 +1,7 @@
 /* Per-device, user-approved PWA version pinning. Bump CACHE_NAME for every release. */
-const CACHE_NAME="eam-wifi-pwa-shell-v24";
+const CACHE_NAME="eam-wifi-pwa-shell-v25";
 /* Force one-time refresh of legacy cached sign-in screens. */
-const FORCE_UPDATE_FROM_VERSION=23;
+const FORCE_UPDATE_FROM_VERSION=24;
 let forcedCompatibilityUpdate=false;
 const CACHE_PREFIX="eam-wifi-pwa-shell-";
 const CORE_FILES=["/","/index.html","/manifest.webmanifest","/icons/icon.svg","/icons/app-icon.png","/icons/app-icon.webp","/icons/logo.svg","/pwa-install.js","/feedback-center.js"];
@@ -59,7 +59,7 @@ async function ensurePinnedCache(){
  /* One-time compatibility refresh for older cached app shells. */
  const previous=keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE_NAME);
  const priorSelection=selected&&keys.includes(selected)?selected:newestCache(previous);
- if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===24){
+ if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===25){
   await writePinnedCache(CACHE_NAME);
   forcedCompatibilityUpdate=true;
   return CACHE_NAME;
