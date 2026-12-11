@@ -71,13 +71,13 @@ test("one-paste installer dry-runs RouterOS syntax before replacing the current 
 
 test("pairing endpoint validates supplied MikroTik details and returns a compact single-line bootstrap", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(worker, /const routerConfig = input\\.router_config/);
+  assert.match(worker, /const routerConfig = input\.router_config/);
   assert.match(worker, /safeInterface/);
   assert.match(worker, /routeros_version/);
-  assert.match(worker, /interfaceCheck\\(wanInterface, "WAN"\\)/);
-  assert.match(worker, /interfaceCheck\\(lanInterface, "LAN"\\)/);
-  assert.match(worker, /interfaceCheck\\(hotspotInterface, "Hotspot"\\)/);
+  assert.match(worker, /interfaceCheck\(wanInterface, "WAN"\)/);
+  assert.match(worker, /interfaceCheck\(lanInterface, "LAN"\)/);
+  assert.match(worker, /interfaceCheck\(hotspotInterface, "Hotspot"\)/);
   assert.match(worker, /\\.join\\("; "\\)/);
   assert.match(worker, /http-header-field="Authorization: Bearer /);
-  assert.match(worker, /router_config: \\{ model: routerModel/);
+  assert.match(worker, /router_config: \{ model: routerModel/);
 });
