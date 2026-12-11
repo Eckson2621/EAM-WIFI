@@ -208,18 +208,26 @@ test("retired authenticator endpoints are no longer exposed and never contact Su
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("platform admin authorization no longer requires an AAL2 Authenticator session", async () => {
-  const sql = await readFile(new URL("../supabase/migrations/20261211075619_remove_platform_admin_aal2_requirement.sql", import.meta.url), "utf8");
-  assert.doesNotMatch(sql, /auth\.jwt\(\)\s*->>\s*'aal'\s*=\s*'aal2'/i);
-  assert.match(sql, /private\.platform_admins/);
-  assert.match(sql, /is_active\s*=\s*true/i);
+test("EAM-WIFI source has no authenticator verification UI or leftover migration files", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /authenticator|six-digit authenticator|verify and open super admin/i);
+  assert.doesNotMatch(app, /authenticator|totp|aal2|auth\.mfa/i);
+  const obsolete = [
+    "../supabase/migrations/20261210100000_remove_platform_admin_totp_requirement.sql",
+    "../supabase/migrations/20261210190000_require_platform_admin_aal2.sql",
+    "../supabase/migrations/20261211075619_remove_platform_admin_aal2_requirement.sql"
+  ];
+  for (const path of obsolete) {
+    await assert.rejects(readFile(new URL(path, import.meta.url)), { code: "ENOENT" });
+  }
 });
 
-test("PWA release publishes v23 while keeping explicit update approval for older shells", async () => {
+test("PWA release publishes v24 and force-refreshes all older shells", async () => {
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v23"/);
-  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=21/);
-  assert.match(sw, /cacheVersion\(CACHE_NAME\)===23/);
+  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v24"/);
+  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=23/);
+  assert.match(sw, /cacheVersion\(CACHE_NAME\)===24/);
 });
 
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
