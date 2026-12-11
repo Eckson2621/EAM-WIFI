@@ -1,7 +1,7 @@
 # EAM-WIFI customer Wi-Fi portal
 
 Each business has its own public captive portal:
-https://wifi.eckson.workers.dev/portal?site=<organization-slug>
+https://mikro.eckson.workers.dev/portal?site=<organization-slug>
 
 Owners can edit the business contact number, mobile-money payment number and payment instructions. These are shown to customers.
 
@@ -24,7 +24,7 @@ The MikroTik Hotspot login page must redirect to EAM-WIFI and preserve the route
 
 ```html
 <script>
-  const portal = new URL("https://wifi.eckson.workers.dev/portal");
+  const portal = new URL("https://mikro.eckson.workers.dev/portal");
   portal.searchParams.set("site", "YOUR-ORGANIZATION-SLUG");
   portal.searchParams.set("mac", "$(mac)");
   portal.searchParams.set("link-login-only", "$(link-login-only)");
@@ -38,7 +38,7 @@ Using URLSearchParams safely encodes the router's login URL even when that URL c
 Allow the EAM-WIFI hostname before login. On the MikroTik, add it to the Hotspot walled garden:
 
 ```routeros
-/ip hotspot walled-garden add dst-host=wifi.eckson.workers.dev action=allow
+/ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow
 ```
 
 For the Hotspot server profile, enable the http-pap login method for this external username/password form, or configure HTTPS login with a valid router certificate. The portal submits the generated username/password to the router's local login endpoint; a CHAP-only profile will not accept the plain form credentials. Confirm the actual RouterOS version's login-page variables and test the redirect from a phone before replacing the production login page.
