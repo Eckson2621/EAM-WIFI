@@ -51,3 +51,13 @@ test("MikroTik voucher event retries do not reset consumed uptime or data limits
   const guardClose = script.indexOf("\n        }\n        :set resultPayload", guard);
   assert.ok(guard >= 0 && limitReset > guard && guardClose > limitReset);
 });
+
+
+test("one-paste installer dry-runs RouterOS syntax before replacing the current agent", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const dryRun = worker.indexOf('verbose=yes dry-run');
+  const actualImport = worker.indexOf('/import file-name="eam-wifi-agent.rsc"', dryRun + 1);
+  assert.ok(dryRun >= 0, "installer must validate the downloaded .rsc before import");
+  assert.ok(actualImport > dryRun, "real import must happen only after dry-run validation");
+  assert.match(worker, /Installation stopped safely; the previous agent was not replaced/);
+});
