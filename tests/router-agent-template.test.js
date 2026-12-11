@@ -45,8 +45,8 @@ test("owner pairing UI presents one minimal copy-once MikroTik installer", async
   assert.doesNotMatch(app, /value="bridge"/);
   assert.doesNotMatch(html, /name="router_model"[^>]*value=/);
   assert.match(html, /name="router_model" required/);
-  assert.match(html, /name="router_vendor" required[\\s\\S]*?Chagua aina ya router/);
-  assert.match(html, /name="integration_type" required[\\s\\S]*?Chagua aina ya muunganisho/);
+  assert.match(html, /name="router_vendor" required[\s\S]*?Chagua aina ya router/);
+  assert.match(html, /name="integration_type" required[\s\S]*?Chagua aina ya muunganisho/);
   assert.match(app, /mikro\.eckson\.workers\.dev/);
   assert.match(app, /const advanced = document\.createElement\("details"\)/);
   assert.doesNotMatch(app, /Copy verification commands/);
