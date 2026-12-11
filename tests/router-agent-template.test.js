@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 
 test("MikroTik RouterOS agent sends HTTP headers in the Fetch-supported string format", async () => {
   const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
-  assert.match(script, /:local authHeader \("Authorization: Bearer " \. \$EAMWIFITOKEN\)/);
-  assert.match(script, /http-header-field=\$authHeader/);
+  assert.equal((script.match(/http-header-field=\("Authorization: Bearer " \. \$EAMWIFITOKEN\)/g) || []).length, 3);
+  assert.doesNotMatch(script, /:local authHeader/);
   assert.doesNotMatch(script, /Content-Type: application\/json/);
   assert.doesNotMatch(script, /http-header-field=\$jsonHeaders/);
   assert.match(script, /check-certificate=yes/);
