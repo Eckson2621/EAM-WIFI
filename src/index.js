@@ -219,6 +219,22 @@ async function handleApi(request, env) {
     return new Response(await upstream.text(), { status: upstream.status, headers: JSON_HEADERS });
   }
 
+  // Serve the full RouterOS agent only to a router presenting its private pairing credential.
+  if (path === "/api/router/installer" && request.method === "GET") {
+    const deviceToken = getToken(request);
+    if (!deviceToken || deviceToken.length < 32 || deviceToken.length > 200) return json({ error: "Router authentication required." }, 401);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(deviceToken));
+    const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    const auth = await supabaseFetch(env, "/rest/v1/rpc/authenticate_router_device", { method: "POST", body: JSON.stringify({ p_token_hash: tokenHash }) });
+    if (!auth.ok || !(await auth.json())?.ok) return json({ error: "Router credential is invalid or expired." }, 401);
+    if (!env.ASSETS?.fetch) return json({ error: "Router installer asset is unavailable." }, 503);
+    const asset = await env.ASSETS.fetch(new Request(new URL("/downloads/eam-wifi-agent-template.rsc", request.url)));
+    if (!asset.ok) return json({ error: "Router installer template could not be loaded." }, 503);
+    const template = await asset.text();
+    if (!template.includes("__EAM_WIFI_TOKEN__")) return json({ error: "Router installer template is invalid." }, 500);
+    return new Response(template.replaceAll("__EAM_WIFI_TOKEN__", deviceToken), { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  }
+
   // MikroTik device heartbeat: the router initiates outbound HTTPS; no inbound router port is required.
   if (path === "/api/router/heartbeat" && request.method === "POST") {
     const deviceToken = getToken(request);
@@ -376,7 +392,22 @@ async function handleApi(request, env) {
     const installerTemplate = await installerResponse.text();
     if (!installerTemplate.includes("__EAM_WIFI_TOKEN__")) return json({ error: "Router installer template is invalid." }, 500);
     const installerScript = installerTemplate.replaceAll("__EAM_WIFI_TOKEN__", deviceToken);
-    return json({ ok: true, expires_at: expiresAt, pairing, installer_script: installerScript });
+    const installerCommand = [
+      '# EAM-WIFI one-paste installer · MikroTik RouterOS 7 · OLAX MT30 on ether1',
+      '# Keeps existing LAN, DHCP, Hotspot and TP-Link settings.',
+      ':if ([:len [/ip dhcp-client find where interface=ether1]] = 0) do={ /ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=no disabled=no comment="EAM-WIFI OLAX WAN" } else={ /ip dhcp-client set [find where interface=ether1] add-default-route=yes use-peer-dns=no disabled=no }',
+      ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
+      ':if ([:len [/ip dns get servers]] = 0) do={ /ip dns set servers=1.1.1.1,8.8.8.8 }',
+      '/ip dns set allow-remote-requests=yes',
+      ':if ([:len [/ip hotspot walled-garden find where dst-host="mikro.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow }',
+      ':delay 5s',
+      '/tool fetch url="https://mikro.eckson.workers.dev/api/router/installer" http-method=get http-header-field="Authorization: Bearer '+deviceToken+'" dst-path="eam-wifi-agent.rsc" check-certificate=yes',
+      ':delay 2s',
+      '/import file-name="eam-wifi-agent.rsc"',
+      '/file remove [find where name="eam-wifi-agent.rsc"]',
+      ':log info "EAM-WIFI one-paste installer completed; check router log for heartbeat."'
+    ].join("\\n");
+    return json({ ok: true, expires_at: expiresAt, pairing, installer_command: installerCommand, installer_script: installerScript });
   }
 
 
