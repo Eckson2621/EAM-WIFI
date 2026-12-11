@@ -1,7 +1,7 @@
 /* Per-device, user-approved PWA version pinning. Bump CACHE_NAME for every release. */
-const CACHE_NAME="eam-wifi-pwa-shell-v24";
+const CACHE_NAME="eam-wifi-pwa-shell-v25";
 /* Force one-time refresh of legacy cached sign-in screens. */
-const FORCE_UPDATE_FROM_VERSION=23;
+const FORCE_UPDATE_FROM_VERSION=24;
 let forcedCompatibilityUpdate=false;
 const CACHE_PREFIX="eam-wifi-pwa-shell-";
 const CORE_FILES=["/","/index.html","/manifest.webmanifest","/icons/icon.svg","/icons/app-icon.png","/icons/app-icon.webp","/icons/logo.svg","/pwa-install.js","/feedback-center.js"];
