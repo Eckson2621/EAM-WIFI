@@ -18,11 +18,10 @@
   :local EAMWIFITOKEN "__EAM_WIFI_TOKEN__"
   :local EAMWIFIBASE "https://mikro.eckson.workers.dev"
   # Send only the bearer header; Worker parses JSON bodies without requiring Content-Type.
-  :local authHeader ("Authorization: Bearer " . $EAMWIFITOKEN)
   :local heartbeat
   :local hbData
   :onerror hbErr in={
-    :set heartbeat [/tool fetch url=($EAMWIFIBASE . "/api/router/heartbeat") http-method=post http-data="{}" http-header-field=$authHeader output=user as-value check-certificate=yes]
+    :set heartbeat [/tool fetch url=($EAMWIFIBASE . "/api/router/heartbeat") http-method=post http-data="{}" http-header-field=("Authorization: Bearer " . $EAMWIFITOKEN) output=user as-value check-certificate=yes]
     :set hbData [:deserialize from=json value=($heartbeat->"data")]
     :if (($hbData->"ok") != true) do={ :error "Heartbeat rejected" }
   } do={
@@ -34,7 +33,7 @@
   :local response
   :local events
   :onerror pollErr in={
-    :set response [/tool fetch url=($EAMWIFIBASE . "/api/router/events") http-method=post http-data="{}" http-header-field=$authHeader output=user as-value check-certificate=yes]
+    :set response [/tool fetch url=($EAMWIFIBASE . "/api/router/events") http-method=post http-data="{}" http-header-field=("Authorization: Bearer " . $EAMWIFITOKEN) output=user as-value check-certificate=yes]
     :set events [:deserialize from=json value=($response->"data")]
   } do={
     :log warning ("EAM-WIFI event poll failed: " . $pollErr)
@@ -145,7 +144,7 @@
     :local ackObject {"event_id"=$eventId;"success"=$success;"result_payload"=$resultPayload;"error"=$errText}
     :local ackBody [:serialize to=json value=$ackObject]
     :onerror ackErr in={
-      /tool fetch url=($EAMWIFIBASE . "/api/router/events/complete") http-method=post http-data=$ackBody http-header-field=$authHeader output=user as-value check-certificate=yes
+      /tool fetch url=($EAMWIFIBASE . "/api/router/events/complete") http-method=post http-data=$ackBody http-header-field=("Authorization: Bearer " . $EAMWIFITOKEN) output=user as-value check-certificate=yes
     } do={
       :log warning ("EAM-WIFI acknowledgement failed: " . $ackErr)
     }
