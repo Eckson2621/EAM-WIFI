@@ -652,7 +652,7 @@ async function loadWorkspace() {
             ':if ([:len [/ip firewall nat find where chain=srcnat and out-interface=ether1 and action=masquerade]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="EAM-WIFI WAN NAT" }',
             ':if ([:len [/ip dns get servers]] = 0) do={ /ip dns set servers=1.1.1.1,8.8.8.8 }',
             '/ip dns set allow-remote-requests=yes',
-            ':if ([:len [/ip hotspot walled-garden find where dst-host="wifi.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=wifi.eckson.workers.dev action=allow }',
+            ':if ([:len [/ip hotspot walled-garden find where dst-host="mikro.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow }',
             '# EAM-WIFI heartbeat/event agent follows'
           ].join("\n");
           const setupScript = networkBootstrap + "\n" + pairing.installer_script;
@@ -678,7 +678,7 @@ async function loadWorkspace() {
           verifyText.textContent = "After pasting, wait about 30 seconds, then run these read-only checks in Terminal. The scheduler should exist and the log should show the EAM-WIFI connector heartbeat/event check. Refresh this EAM-WIFI dashboard to see ONLINE (the dashboard may take up to two minutes to update).";
           const verifyCode = document.createElement("textarea");
           verifyCode.readOnly = true; verifyCode.rows = 5;
-          verifyCode.value = '/system scheduler print detail where name="eam-wifi-agent"\n/system script print where name="eam-wifi-agent"\n/log print where message~"EAM-WIFI"\n/ping 1.1.1.1 count=4\n/ping wifi.eckson.workers.dev count=4';
+          verifyCode.value = '/system scheduler print detail where name="eam-wifi-agent"\n/system script print where name="eam-wifi-agent"\n/log print where message~"EAM-WIFI"\n/ping 1.1.1.1 count=4\n/ping mikro.eckson.workers.dev count=4';
           const copyVerify = document.createElement("button");
           copyVerify.type = "button"; copyVerify.className = "secondary"; copyVerify.textContent = "Copy verification commands";
           copyVerify.addEventListener("click", async () => {
@@ -695,7 +695,7 @@ async function loadWorkspace() {
           const selectedSite = Array.isArray(selectedSiteRaw) ? selectedSiteRaw[0] : selectedSiteRaw;
           const slug = selectedSite?.slug || membership.organization?.slug || "";
           const portalSnippet = `<script>
-const portal = new URL("https://wifi.eckson.workers.dev/portal");
+const portal = new URL("https://mikro.eckson.workers.dev/portal");
 portal.searchParams.set("site", "${slug}");
 portal.searchParams.set("mac", "$(mac)");
 portal.searchParams.set("link-login-only", "$(link-login-only)");
@@ -714,7 +714,7 @@ window.location.replace(portal.toString());
           gardenTitle.textContent = "Allow the portal before Wi-Fi login";
           const gardenCode = document.createElement("textarea");
           gardenCode.readOnly = true; gardenCode.rows = 2;
-          gardenCode.value = "/ip hotspot walled-garden add dst-host=wifi.eckson.workers.dev action=allow";
+          gardenCode.value = "/ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow";
           const copyGarden = document.createElement("button");
           copyGarden.type = "button"; copyGarden.className = "secondary"; copyGarden.textContent = "Copy walled-garden command";
           copyGarden.addEventListener("click", async () => {
