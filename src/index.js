@@ -413,6 +413,7 @@ async function handleApi(request, env) {
       ':if ([:len [/ip hotspot walled-garden find where dst-host="mikro.eckson.workers.dev"]] = 0) do={ /ip hotspot walled-garden add dst-host=mikro.eckson.workers.dev action=allow }',
       '/tool fetch url="https://mikro.eckson.workers.dev/api/router/installer" http-method=get http-header-field="Authorization: Bearer '+deviceToken+'" dst-path="eam-wifi-agent.rsc" check-certificate=yes',
       ':delay 2s',
+      ':onerror validationError in={ /import file-name="eam-wifi-agent.rsc" verbose=yes dry-run } do={ :log error ("EAM-WIFI validation failed: " . $validationError); :error "Installation stopped safely; the current agent was not replaced." }',
       '/import file-name="eam-wifi-agent.rsc"',
       '/file remove [find where name="eam-wifi-agent.rsc"]'
     ].join("; ");
