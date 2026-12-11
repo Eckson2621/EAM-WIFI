@@ -406,6 +406,7 @@ async function handleApi(request, env) {
       ':delay 5s',
       '/tool fetch url="https://mikro.eckson.workers.dev/api/router/installer" http-method=get http-header-field="Authorization: Bearer '+deviceToken+'" dst-path="eam-wifi-agent.rsc" check-certificate=yes',
       ':delay 2s',
+      ':onerror validationError in={ /import file-name="eam-wifi-agent.rsc" verbose=yes dry-run } do={ :log error ("EAM-WIFI installer validation failed: " . $validationError); :error "Installation stopped safely; the previous agent was not replaced." }',
       '/import file-name="eam-wifi-agent.rsc"',
       '/file remove [find where name="eam-wifi-agent.rsc"]',
       ':log info "EAM-WIFI one-paste installer completed; check router log for heartbeat."'
