@@ -9,6 +9,7 @@ test("MikroTik RouterOS agent sends HTTP headers in the Fetch-supported string f
   assert.match(script, /http-header-field=\$jsonHeaders/);
   assert.match(script, /check-certificate=yes/);
   assert.match(script, /session_expiry_requested/);
+  assert.match(script, /:if \(\$down > 0 \|\| \$up > 0\) do=\{/);
   assert.match(script, /voucher_redemption_requested/);
   assert.match(script, /__EAM_WIFI_TOKEN__/);
 });
