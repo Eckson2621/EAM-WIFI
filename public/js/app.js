@@ -627,10 +627,33 @@ async function loadWorkspace() {
       pairButton.disabled = pairRouterSelect.options.length < 2;
       const setupPanel = document.createElement("div");
       setupPanel.className = "form-note hidden";
+      const routerConfigForm = document.createElement("div");
+      routerConfigForm.className = "stack";
+      routerConfigForm.innerHTML = '
+        <p><strong>MikroTik connection details · Taarifa za kuunganisha</strong></p>
+        <label>Router model<input name="model" value="RB750Gr3 (hEX)" maxlength="80" required></label>
+        <label>RouterOS version<input name="routeros_version" value="7.20.8" maxlength="30" required></label>
+        <label>WAN interface<input name="wan_interface" value="ether1" maxlength="32" required></label>
+        <label>LAN interface / bridge<input name="lan_interface" value="bridge" maxlength="32" required></label>
+        <label>Hotspot interface<input name="hotspot_interface" value="bridge" maxlength="32" required></label>
+        <p class="muted small">Usiweke password ya router hapa. Mfumo hautabadilisha LAN, DHCP, Wi-Fi au NAT yako iliyopo; taarifa hizi hutumika kuthibitisha router na interfaces kabla ya kutoa command.</p>
+      ';
       pairButton.addEventListener("click", async () => {
         if (!pairRouterSelect.value) {
           setupPanel.classList.remove("hidden");
           setupPanel.textContent = "Choose the MikroTik router you want to connect first.";
+          return;
+        }
+        if (!pairButton.dataset.configReady) {
+          setupPanel.classList.remove("hidden");
+          setupPanel.replaceChildren(routerConfigForm);
+          pairButton.dataset.configReady = "true";
+          pairButton.textContent = "Generate short connection command";
+          return;
+        }
+        const routerConfig = Object.fromEntries(new FormData(routerConfigForm).entries());
+        if (Object.values(routerConfig).some((value) => !String(value).trim())) {
+          setupPanel.textContent = "Jaza taarifa zote za MikroTik kabla ya kutengeneza command.";
           return;
         }
         pairButton.disabled = true;
@@ -640,16 +663,16 @@ async function loadWorkspace() {
         try {
           const pairing = await api("/api/router/pair", {
             method: "POST",
-            body: JSON.stringify({ device_id: pairRouterSelect.value })
+            body: JSON.stringify({ device_id: pairRouterSelect.value, router_config: routerConfig })
           });
           if (!pairing.installer_command) throw new Error("The one-command installer was not returned.");
           const setupScript = pairing.installer_command;
           setupPanel.replaceChildren();
           const status = document.createElement("p");
           status.className = "muted small";
-          status.textContent = "Router pairing is ready. Copy the command below and paste it once in MikroTik Terminal.";
+          status.textContent = "Taarifa zimekubaliwa. Copy command hii fupi na uibandike mara moja kwenye MikroTik Terminal.";
           const command = document.createElement("textarea");
-          command.readOnly = true; command.rows = 5; command.value = setupScript;
+          command.readOnly = true; command.rows = 2; command.value = setupScript;
           command.setAttribute("aria-label", "One-time EAM-WIFI MikroTik installation command");
           const copy = document.createElement("button");
           copy.type = "button"; copy.className = "primary"; copy.textContent = "Copy installation command";
@@ -666,7 +689,7 @@ async function loadWorkspace() {
           });
           const note = document.createElement("p");
           note.className = "muted small";
-          note.textContent = "No token, Worker URL, router password or repeated settings need to be entered. The installer preserves your existing LAN, DHCP, Hotspot and TP-Link configuration. OLAX MT30 must have working internet and connect to MikroTik ether1.";
+          note.textContent = "Command hii fupi inaunganisha agent ya EAM-WIFI pekee. Haitabadilisha mipangilio yako ya WAN, LAN, DHCP, Hotspot, NAT au TP-Link. Usimpe mtu command hii kwa sababu ina credential ya router.";
           const expiry = document.createElement("p");
           expiry.className = "muted small";
           expiry.textContent = "Private one-time command expires: " + new Date(pairing.expires_at).toLocaleString() + ".";
