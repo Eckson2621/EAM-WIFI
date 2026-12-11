@@ -651,7 +651,7 @@ async function loadWorkspace() {
           pairButton.textContent = "Generate short connection command";
           return;
         }
-        const routerConfig = Object.fromEntries(new FormData(routerConfigForm).entries());
+        const routerConfig = Object.fromEntries(Array.from(routerConfigForm.querySelectorAll("input")).map((field) => [field.name, field.value]));
         if (Object.values(routerConfig).some((value) => !String(value).trim())) {
           setupPanel.textContent = "Jaza taarifa zote za MikroTik kabla ya kutengeneza command.";
           return;
