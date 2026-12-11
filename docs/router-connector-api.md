@@ -11,7 +11,7 @@ Requires a valid Supabase user access token belonging to an active organization 
 { "organization_id": "YOUR-ORGANIZATION-UUID" }
 ```
 
-The Worker generates 256 bits of random entropy, stores only its SHA-256 hash in the restricted `private.router_device_credentials` table, revokes prior credentials for that router, and returns the plaintext token once. The token expires after 10 minutes if not used. Do not log or share it. The business dashboard does not yet expose a pairing button; this endpoint is the current integration interface.
+The Worker generates 256 bits of random entropy, stores only its SHA-256 hash in the restricted `private.router_device_credentials` table, revokes prior credentials for that router, and returns the plaintext token once. The token expires after 15 minutes if not used. Do not log or share it. The authenticated owner dashboard exposes the Connect MikroTik pairing button; it calls this endpoint and displays a private, personalized installer script.
 
 ### Router heartbeat
 `POST /api/router/heartbeat`
