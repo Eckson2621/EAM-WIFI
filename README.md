@@ -11,7 +11,7 @@ EAM-WIFI is a multi-tenant Wi-Fi hotspot management application by EAM VENTURES.
 - A transaction-safe Supabase RPC creates the organization, owner membership, user profile, hotspot site, router record and organization settings together.
 - Organization membership and Wi-Fi package lookup, scoped by the authenticated user's RLS permissions.
 - Every owner/admin creates and edits their own packages (price, connected-time or wall-clock duration, validity, data cap, speed, max devices). Manual paid voucher issuance requires the exact package amount, records payment method and optional customer phone/reference, and issues one fresh globally unique one-time voucher code.
-- Platform access: business registration is free and remains pending until the Super Admin approves the account. Each router is billed independently at TSh 7,500 per month after its five-minute first-connection trial; approval of one router does not activate another. Voucher issuance is blocked for a router whose own subscription is pending or expired.
+- Platform access: business registration is free and remains pending until the Super Admin approves the account. Each router is billed independently at TSh 7,500 per month after its one 14-day business trial (granted to one router per business); approval of one router does not activate another. Voucher issuance is blocked for a router whose own subscription is pending or expired.
 - Customer portal: `/portal?site=<business-slug>` displays that business's contact number, payment number, instructions and active packages. The owner manually verifies payment to their own number, records it, and issues one voucher. Voucher redemption atomically consumes the voucher, returns one-time hotspot login credentials and queues a router event.
 - The Worker forwards the signed-in user's JWT and does not use a service-role key.
 - Private chat attachment bucket (`chat-attachments`) is private and participant-scoped. The chat UI uploads image/PDF attachments through authenticated Worker routes, enforces a 15 MB limit, and serves downloads through an authenticated attachment route.
@@ -19,8 +19,8 @@ EAM-WIFI is a multi-tenant Wi-Fi hotspot management application by EAM VENTURES.
 
 ## Existing Supabase project
 
-- Project ref: `jvzjzmfnxytryzpylrqj`
-- API URL: `https://jvzjzmfnxytryzpylrqj.supabase.co`
+- Project ref: `pzgnnjwmwylkmikcxwmf`
+- API URL: `https://pzgnnjwmwylkmikcxwmf.supabase.co`
 
 The application uses this project as its active database. Database schema and security updates are tracked in the Supabase migration history. The registration function is also stored in `database/register_wifi_business.sql`.
 
