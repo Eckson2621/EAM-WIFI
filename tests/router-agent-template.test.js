@@ -81,3 +81,19 @@ test("pairing endpoint validates supplied MikroTik details and returns a compact
   assert.match(worker, /http-header-field="Authorization: Bearer /);
   assert.match(worker, /router_config: \{ model: routerModel/);
 });
+
+
+test("installer stages new script and scheduler before replacing the active agent", async () => {
+  const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
+  const stageScript = script.indexOf('/system script add name="eam-wifi-agent-staged"');
+  const stageScheduler = script.indexOf('/system scheduler add name="eam-wifi-agent-staged"');
+  const removeOldScheduler = script.indexOf('/system scheduler remove [find where name="eam-wifi-agent"]');
+  const removeOldScript = script.indexOf('/system script remove [find where name="eam-wifi-agent"]');
+  const activateScheduler = script.indexOf('name="eam-wifi-agent" on-event="/system script run eam-wifi-agent" disabled=no');
+  assert.ok(stageScript >= 0 && stageScheduler > stageScript, "new script and disabled scheduler must be staged first");
+  assert.ok(removeOldScheduler > stageScheduler && removeOldScript > removeOldScheduler, "old agent is only removed after staging succeeds");
+  assert.ok(activateScheduler > removeOldScript, "staged scheduler is activated after staged script is promoted");
+  assert.doesNotMatch(script.slice(0, stageScript), /\/system (?:script|scheduler) remove/);
+  assert.match(script, /staged script missing; previous agent kept/);
+  assert.match(script, /staged scheduler missing; previous agent kept/);
+});
