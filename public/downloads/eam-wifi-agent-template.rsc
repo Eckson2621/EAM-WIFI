@@ -17,12 +17,12 @@
   :set EAM_WIFI_RUNNING true
   :local EAM_WIFI_TOKEN "__EAM_WIFI_TOKEN__"
   :local EAM_WIFI_BASE "https://mikro.eckson.workers.dev"
-  # RouterOS Fetch expects http-header-field as one comma-separated string, not an array.
-  :local jsonHeaders ("Authorization: Bearer " . $EAM_WIFI_TOKEN . ",Content-Type: application/json")
+  # Send only the bearer header; Worker parses JSON bodies without requiring Content-Type.
+  :local authHeader ("Authorization: Bearer " . $EAM_WIFI_TOKEN)
   :local heartbeat
   :local hbData
   :onerror hbErr in={
-    :set heartbeat [/tool fetch url=($EAM_WIFI_BASE . "/api/router/heartbeat") http-method=post http-data="{}" http-header-field=$jsonHeaders output=user as-value check-certificate=yes]
+    :set heartbeat [/tool fetch url=($EAM_WIFI_BASE . "/api/router/heartbeat") http-method=post http-data="{}" http-header-field=$authHeader output=user as-value check-certificate=yes]
     :set hbData [:deserialize from=json value=($heartbeat->"data")]
     :if (($hbData->"ok") != true) do={ :error "Heartbeat rejected" }
   } do={
@@ -34,7 +34,7 @@
   :local response
   :local events
   :onerror pollErr in={
-    :set response [/tool fetch url=($EAM_WIFI_BASE . "/api/router/events") http-method=post http-data="{}" http-header-field=$jsonHeaders output=user as-value check-certificate=yes]
+    :set response [/tool fetch url=($EAM_WIFI_BASE . "/api/router/events") http-method=post http-data="{}" http-header-field=$authHeader output=user as-value check-certificate=yes]
     :set events [:deserialize from=json value=($response->"data")]
   } do={
     :log warning ("EAM-WIFI event poll failed: " . $pollErr)
@@ -145,7 +145,7 @@
     :local ackObject {"event_id"=$eventId;"success"=$success;"result_payload"=$resultPayload;"error"=$errText}
     :local ackBody [:serialize to=json value=$ackObject]
     :onerror ackErr in={
-      /tool fetch url=($EAM_WIFI_BASE . "/api/router/events/complete") http-method=post http-data=$ackBody http-header-field=$jsonHeaders output=user as-value check-certificate=yes
+      /tool fetch url=($EAM_WIFI_BASE . "/api/router/events/complete") http-method=post http-data=$ackBody http-header-field=$authHeader output=user as-value check-certificate=yes
     } do={
       :log warning ("EAM-WIFI acknowledgement failed: " . $ackErr)
     }
