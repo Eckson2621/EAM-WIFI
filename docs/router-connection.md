@@ -42,7 +42,7 @@ Allow DNS and outbound TCP 443 from the router. MikroTik Hotspot is the first su
 
 ## What the connector does not configure
 
-The router must already have a working WAN/ISP internet connection, DNS, DHCP and a HotSpot server on the customer-facing bridge/interface. The connector does not configure the ISP uplink, Wi-Fi radio, DHCP pool, NAT or create the HotSpot server. For the current pilot hardware, use MikroTik hEX RB750Gr3 as the only router and TP-Link EAP110-Outdoor as an AP/bridge; OLAX MT30 is the ISP uplink.
+The router must already have a working WAN/ISP internet connection, DNS, DHCP and a HotSpot server on the customer-facing bridge/interface. The connector does not configure the ISP uplink, Wi-Fi radio, DHCP pool, NAT or create the HotSpot server. For the current pilot hardware, enter the exact MikroTik model, RouterOS version and interface names manually during setup; do not assume preset hardware values, and TP-Link EAP110-Outdoor as an AP/bridge; OLAX MT30 is the ISP uplink.
 
 Before allowing customer use:
 - Add the EAM-WIFI hostname to the HotSpot walled garden so unauthenticated clients can reach the HTTPS portal.
