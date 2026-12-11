@@ -2,6 +2,12 @@
 
 EAM-WIFI is a multi-tenant Wi-Fi hotspot management application by EAM VENTURES. It uses Cloudflare Workers for the application API and static interface, and Supabase for authentication and data.
 
+## Production endpoint
+
+- Canonical Cloudflare Worker: `https://mikro.eckson.workers.dev`
+- Application, customer portal, router pairing, heartbeat and event APIs use this Worker hostname.
+- Supabase stores authentication, router credentials (hashed), subscriptions and business data; it does not store a separate Worker hostname.
+
 ## Current foundation
 
 - Supabase Auth email/password sign-up, sign-in and sign-out.
