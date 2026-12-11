@@ -438,6 +438,7 @@ async function loadWorkspace() {
   startRouterPaymentRefresh();
   if (window.EAMChat) await window.EAMChat.start(user, memberships);
   const profile = user.user_metadata || {};
+  const isPlatformAdmin = (user.email || "").toLowerCase() === "mwalimueckson2104@gmail.com";
   const prefill = (name, value) => {
     const field = $("business-form")?.elements.namedItem(name);
     if (field && value && !field.value) field.value = value;
