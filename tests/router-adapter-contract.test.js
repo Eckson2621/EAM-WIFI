@@ -1,66 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listVendorIntegrationOptions, validateRouterIntegrationConfig } from "../src/router-adapter-contract.js";
+import { validateRouterIntegrationConfig } from "../src/router-adapter-contract.js";
 
-test("Ubiquiti exposes UniFi controller and RADIUS setup paths", () => {
-  const options = listVendorIntegrationOptions("ubiquiti");
-  assert.deepEqual(options.integrations.map((item) => item.id), ["unifi_controller", "radius"]);
-  assert.equal(options.integrations[0].transport, "controller_api");
-});
-
-test("TP-Link exposes Omada controller and RADIUS setup paths", () => {
-  const options = listVendorIntegrationOptions("tp_link");
-  assert.deepEqual(options.integrations.map((item) => item.id), ["omada_controller", "radius"]);
-  assert.match(options.integrations[0].notes, /standalone home routers are not covered/i);
-});
-
-test("Huawei defaults to RADIUS and requires model assessment for controller API", () => {
-  const options = listVendorIntegrationOptions("huawei");
-  assert.deepEqual(options.integrations.map((item) => item.id), ["radius", "controller_api"]);
-  assert.equal(options.integrations[1].status, "model_assessment_required");
-});
-
-test("controller configuration requires HTTPS and never accepts embedded credentials", () => {
-  const valid = validateRouterIntegrationConfig("ubiquiti", "unifi_controller", {
-    controller_url: "https://controller.example.com",
-    controller_version: "8.x",
-    site_id: "default"
+test("MikroTik RouterOS Hotspot is the only accepted integration", () => {
+  const valid = validateRouterIntegrationConfig("mikrotik", "mikrotik_hotspot", {
+    management_address: "192.168.88.1",
+    api_port: 8729
   });
   assert.equal(valid.ok, true);
-  const invalid = validateRouterIntegrationConfig("tp_link", "omada_controller", {
-    controller_url: "http://admin:password@controller.example.com",
-    controller_version: "5.14",
-    site_id: "Default"
-  });
-  assert.equal(invalid.ok, false);
-  assert.ok(invalid.errors.some((item) => /HTTPS URL without embedded credentials/.test(item)));
+  assert.equal(valid.vendor, "mikrotik");
+  assert.equal(valid.integration_id, "mikrotik_hotspot");
+  assert.equal(valid.readiness, "pilot");
 });
 
-test("RADIUS config validates required fields and port bounds", () => {
-  const invalid = validateRouterIntegrationConfig("huawei", "radius", {
-    radius_server: "radius.example.com",
-    radius_auth_port: 1812,
-    radius_accounting_port: 70000,
-    shared_secret: "configured-outside-this-validator"
-  });
-  assert.equal(invalid.ok, false);
-  assert.ok(invalid.errors.some((item) => /radius_accounting_port/.test(item)));
-  const valid = validateRouterIntegrationConfig("tp_link", "radius", {
-    radius_server: "10.0.0.10",
-    radius_auth_port: 1812,
-    radius_accounting_port: 1813,
-    shared_secret: "present"
-  });
-  assert.equal(valid.ok, true);
+test("every non-MikroTik vendor and integration is rejected", () => {
+  for (const [vendor, integration] of [
+    ["ubiquiti", "unifi_controller"],
+    ["tp_link", "omada_controller"],
+    ["huawei", "radius"],
+    ["other", "manual"],
+    ["mikrotik", "routeros_api"]
+  ]) {
+    const result = validateRouterIntegrationConfig(vendor, integration, {});
+    assert.equal(result.ok, false);
+    assert.match(result.errors[0], /Only MikroTik/i);
+  }
 });
 
-test("vendor mismatch is rejected and config secrets are never echoed", () => {
-  assert.equal(validateRouterIntegrationConfig("huawei", "omada_controller", {}).ok, false);
-  const result = validateRouterIntegrationConfig("huawei", "radius", {
-    radius_server: "radius.example.com",
-    radius_auth_port: 1812,
-    radius_accounting_port: 1813,
-    shared_secret: "do-not-return-this"
+test("MikroTik router address and API port are validated", () => {
+  assert.equal(validateRouterIntegrationConfig("mikrotik", "mikrotik_hotspot", {
+    management_address: "192.168.88.1",
+    api_port: 8729
+  }).ok, true);
+  const invalid = validateRouterIntegrationConfig("mikrotik", "mikrotik_hotspot", {
+    management_address: "bad address with spaces",
+    api_port: 70000
   });
-  assert.equal(JSON.stringify(result).includes("do-not-return-this"), false);
+  assert.equal(invalid.ok, false);
+  assert.ok(invalid.errors.some((item) => /management_address/.test(item)));
+  assert.ok(invalid.errors.some((item) => /api_port/.test(item)));
+});
+
+test("router config secrets are never echoed", () => {
+  const secret = "do-not-return-this-router-secret";
+  const result = validateRouterIntegrationConfig("mikrotik", "mikrotik_hotspot", {
+    management_address: "192.168.88.1",
+    password: secret
+  });
+  assert.equal(JSON.stringify(result).includes(secret), false);
 });
