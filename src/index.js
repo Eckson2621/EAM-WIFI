@@ -364,6 +364,8 @@ async function handleApi(request, env) {
   }
 
   if (path === "/api/router/pair" && request.method === "POST") {
+    const token = getToken(request);
+    if (!token) return json({ error: "Authentication required." }, 401);
     let input;
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
     const organizationId = String(input.organization_id || "");
