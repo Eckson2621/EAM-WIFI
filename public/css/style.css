@@ -201,3 +201,14 @@ html[data-theme="light"] .theme-toggle{background:#fff;color:#263752;border-colo
 .chat-bubble .chat-attachment-image+.chat-attachment-link{display:block}
 @media(max-width:700px){.chat-send-form{flex-wrap:wrap}.chat-send-form textarea{flex:1 1 100%}#chat-attachment-input{max-width:100%;flex:1 1 150px}}
 html[data-theme="dark"] .chat-attachment-picker{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+
+
+/* Compact expandable help and router controls */
+.guide-fold, .support-fold { margin: 12px 0; border: 1px solid var(--border, #d7dde5); border-radius: 12px; background: var(--surface, #fff); }
+.guide-fold > summary, .support-fold > summary { cursor: pointer; list-style: none; padding: 13px 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guide-fold > summary::-webkit-details-marker, .support-fold > summary::-webkit-details-marker { display:none; }
+.guide-fold > summary::after, .support-fold > summary::after { content: "+"; font-size: 1.2rem; }
+.guide-fold[open] > summary::after, .support-fold[open] > summary::after { content: "−"; }
+.guide-fold-content { padding: 0 12px 12px; }
+.support-fold .support-compose { padding: 0 12px 12px; }
+.router-advanced-setup { margin-top: 12px; }
