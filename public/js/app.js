@@ -1499,16 +1499,15 @@ async function loadRouterCompatibilityNotice() {
 (async function init() {
   // Always start in a clean signed-out state. A platform-admin panel must
   // never remain visible from a previous page/session render.
-  const guideCompleted = localStorage.getItem(GUIDE_KEY) === "yes";
-  $("welcome-guide").classList.toggle("hidden", guideCompleted);
-  $("open-help").classList.toggle("hidden", !guideCompleted);
-  $("auth-panel").classList.toggle("hidden", !guideCompleted);
+  $("welcome-guide").classList.add("hidden");
+  $("open-help").classList.remove("hidden");
+  $("auth-panel").classList.remove("hidden");
   $("business-onboarding").classList.add("hidden");
   $("dashboard").classList.add("hidden");
   $("platform-admin").classList.add("hidden");
   $("chat-panel").classList.add("hidden");
   $("auth-message").textContent = "";
-  const savedSession = guideCompleted ? sessionStorage.getItem("eamwifi_session") : null;
+  const savedSession = sessionStorage.getItem("eamwifi_session");
   loadRouterCompatibilityNotice().catch(() => {});
   try {
     const health = await api("/api/health");
@@ -1526,6 +1525,6 @@ async function loadRouterCompatibilityNotice() {
     $("platform-admin").classList.add("hidden");
     $("dashboard").classList.add("hidden");
     $("business-onboarding").classList.add("hidden");
-    $("auth-panel").classList.toggle("hidden", localStorage.getItem(GUIDE_KEY) !== "yes");
+    $("auth-panel").classList.remove("hidden");
   }
 })();
