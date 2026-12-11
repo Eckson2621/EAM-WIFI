@@ -77,7 +77,7 @@ test("pairing endpoint validates supplied MikroTik details and returns a compact
   assert.match(worker, /interfaceCheck\(wanInterface, "WAN"\)/);
   assert.match(worker, /interfaceCheck\(lanInterface, "LAN"\)/);
   assert.match(worker, /interfaceCheck\(hotspotInterface, "Hotspot"\)/);
-  assert.match(worker, /\\.join\\("; "\\)/);
+  assert.match(worker, /\.join\("; "\)/);
   assert.match(worker, /http-header-field="Authorization: Bearer /);
   assert.match(worker, /router_config: \{ model: routerModel/);
 });
