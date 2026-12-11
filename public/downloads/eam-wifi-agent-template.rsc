@@ -77,7 +77,7 @@
         } else={
           /ip hotspot user profile set $profileId shared-users=$maxDevices
         }
-        :if ($down > 0 && $up > 0) do={
+        :if ($down > 0 || $up > 0) do={
           /ip hotspot user profile set $profileId rate-limit=($up . "k/" . $down . "k")
         }
         :local userId [/ip hotspot user find where name=$username]
