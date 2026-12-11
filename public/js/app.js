@@ -548,7 +548,7 @@ async function loadWorkspace() {
           <label>Site address<input name="site_address" maxlength="200" placeholder="Optional address"></label>
           <label>Router name<input name="router_name" required minlength="2" maxlength="100" placeholder="Router 2"></label>
           <label>Router brand<select name="router_vendor" required><option value="" selected disabled>Chagua aina ya router</option><option value="mikrotik">MikroTik</option><option value="ubiquiti">Ubiquiti</option><option value="tp_link">TP-Link</option><option value="huawei">Huawei</option><option value="other">Other</option></select></label>
-          <label>Router model<input name="router_model" maxlength="100" placeholder="Optional model"></label>
+          <label>Router model<input name="router_model" required maxlength="100" placeholder="Andika model halisi ya router"></label>
           <p class="muted small" data-compat-note role="status">MikroTik pilot: exact model and firmware testing required before automatic voucher activation.</p>
           <div class="package-form-actions"><button class="primary" type="submit">Register router</button><small class="muted" data-feedback>One router per business may receive a 14-day trial after Super Admin approval. Other routers cost TSh 7,500 per month.</small></div>
         `;
