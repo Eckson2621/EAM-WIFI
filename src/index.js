@@ -1,6 +1,7 @@
 import { listRouterAdapters, listRouterVendorProfiles } from "./router-adapters.js";
 import { listVendorIntegrationOptions, validateRouterIntegrationConfig } from "./router-adapter-contract.js";
 
+// RouterOS connector installer and heartbeat endpoints are authenticated per device.
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
 function json(data, status = 200) {
