@@ -97,3 +97,15 @@ test("installer stages new script and scheduler before replacing the active agen
   assert.match(script, /staged script missing; previous agent kept/);
   assert.match(script, /staged scheduler missing; previous agent kept/);
 });
+
+
+test("pairing accepts both nested and flat router config field names and trims interfaces", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /nestedRouterConfig/);
+  assert.match(worker, /input\.router_config/);
+  assert.match(worker, /input\.wan_interface/);
+  assert.match(worker, /nestedRouterConfig\.router_os_version/);
+  assert.match(worker, /String\(routerConfig\.wan_interface \|\| ""\)\.trim\(\)/);
+  const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.match(app, /router_config: routerConfig, \.\.\.routerConfig/);
+});
