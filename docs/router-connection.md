@@ -31,7 +31,7 @@ The owner dashboard returns a personalized RouterOS script containing a one-time
 The connector template is stored at `public/downloads/eam-wifi-agent-template.rsc`; the Worker personalizes it for each owner pairing. In EAM-WIFI, choose the registered MikroTik, tap Connect, copy the private script, open WebFig → Terminal and paste the complete script once. This removes the previous download → Files upload → `/import` sequence. The router must already have outbound internet and the Hotspot prerequisites below.
 
 The script is designed for RouterOS 7.13+ and:
-- Sends outbound HTTPS heartbeat to `https://wifi.eckson.workers.dev/api/router/heartbeat`.
+- Sends outbound HTTPS heartbeat to `https://mikro.eckson.workers.dev/api/router/heartbeat`.
 - Polls `/api/router/events` every 15 seconds.
 - Creates the Hotspot user/profile for voucher-redemption events.
 - Removes the Hotspot user for session-expiry events.
