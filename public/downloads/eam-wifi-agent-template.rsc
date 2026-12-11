@@ -14,7 +14,7 @@
     :log warning "EAM-WIFI agent skipped: previous run is still active"
     :return
   }
-  :set EAM_WIFI_RUNNING true
+  :set EAMWIFIRUNNING true
   :local EAMWIFITOKEN "__EAM_WIFI_TOKEN__"
   :local EAMWIFIBASE "https://mikro.eckson.workers.dev"
   # Send only the bearer header; Worker parses JSON bodies without requiring Content-Type.
@@ -27,7 +27,7 @@
     :if (($hbData->"ok") != true) do={ :error "Heartbeat rejected" }
   } do={
     :log warning ("EAM-WIFI heartbeat failed: " . $hbErr)
-    :set EAM_WIFI_RUNNING false
+    :set EAMWIFIRUNNING false
     :return
   }
 
@@ -38,7 +38,7 @@
     :set events [:deserialize from=json value=($response->"data")]
   } do={
     :log warning ("EAM-WIFI event poll failed: " . $pollErr)
-    :set EAM_WIFI_RUNNING false
+    :set EAMWIFIRUNNING false
     :return
   }
 
@@ -151,7 +151,7 @@
     }
   }
   :log info ("EAM-WIFI connector checked " . [:len $events] . " router event(s)")
-  :set EAM_WIFI_RUNNING false
+  :set EAMWIFIRUNNING false
 }
 
 /system scheduler add name="eam-wifi-agent" interval=15s start-time=startup on-event="/system script run eam-wifi-agent" policy=read,write,test,ftp,policy,password,sensitive
