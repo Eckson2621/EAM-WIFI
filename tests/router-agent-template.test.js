@@ -29,7 +29,14 @@ test("owner pairing UI presents one minimal copy-once MikroTik installer", async
   assert.match(app, /const setupScript = pairing\.installer_command/);
   assert.match(app, /Copy installation command/);
   assert.match(app, /paste it once in MikroTik Terminal/);
-  assert.match(app, /No token, Worker URL, router password or repeated settings need to be entered/);
+  assert.match(app, /router_config: routerConfig/);
+  assert.match(app, /MikroTik connection details/);
+  assert.match(app, /name="model"/);
+  assert.match(app, /name="routeros_version"/);
+  assert.match(app, /name="wan_interface"/);
+  assert.match(app, /name="lan_interface"/);
+  assert.match(app, /name="hotspot_interface"/);
+  assert.match(app, /Generate short connection command/);
   assert.match(app, /mikro\.eckson\.workers\.dev/);
   assert.match(app, /const advanced = document\.createElement\("details"\)/);
   assert.doesNotMatch(app, /Copy verification commands/);
@@ -60,4 +67,17 @@ test("one-paste installer dry-runs RouterOS syntax before replacing the current 
   assert.ok(dryRun >= 0, "installer must validate the downloaded .rsc before import");
   assert.ok(actualImport > dryRun, "real import must happen only after dry-run validation");
   assert.match(worker, /Installation stopped safely; the previous agent was not replaced/);
+});
+
+test("pairing endpoint validates supplied MikroTik details and returns a compact single-line bootstrap", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /const routerConfig = input\\.router_config/);
+  assert.match(worker, /safeInterface/);
+  assert.match(worker, /routeros_version/);
+  assert.match(worker, /interfaceCheck\\(wanInterface, "WAN"\\)/);
+  assert.match(worker, /interfaceCheck\\(lanInterface, "LAN"\\)/);
+  assert.match(worker, /interfaceCheck\\(hotspotInterface, "Hotspot"\\)/);
+  assert.match(worker, /\\.join\\("; "\\)/);
+  assert.match(worker, /http-header-field="Authorization: Bearer /);
+  assert.match(worker, /router_config: \\{ model: routerModel/);
 });
