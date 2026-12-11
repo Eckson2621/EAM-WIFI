@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 test("MikroTik RouterOS agent sends HTTP headers in the Fetch-supported string format", async () => {
   const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
-  assert.match(script, /:local authHeader \("Authorization: Bearer " \. \$EAM_WIFI_TOKEN\)/);
+  assert.match(script, /:local authHeader \("Authorization: Bearer " \. \$EAMWIFITOKEN\)/);
   assert.match(script, /http-header-field=\$authHeader/);
   assert.doesNotMatch(script, /Content-Type: application\/json/);
   assert.doesNotMatch(script, /http-header-field=\$jsonHeaders/);
@@ -17,10 +17,10 @@ test("MikroTik RouterOS agent sends HTTP headers in the Fetch-supported string f
 
 test("MikroTik agent prevents overlapping scheduler runs and releases its lock on failures", async () => {
   const script = await readFile(new URL("../public/downloads/eam-wifi-agent-template.rsc", import.meta.url), "utf8");
-  assert.match(script, /:global EAM_WIFI_RUNNING/);
-  assert.match(script, /\$EAM_WIFI_RUNNING = true/);
-  assert.match(script, /:set EAM_WIFI_RUNNING true/);
-  assert.equal((script.match(/:set EAM_WIFI_RUNNING false/g) || []).length, 3);
+  assert.match(script, /:global EAMWIFIRUNNING/);
+  assert.match(script, /\$EAMWIFIRUNNING = true/);
+  assert.match(script, /:set EAMWIFIRUNNING true/);
+  assert.equal((script.match(/:set EAMWIFIRUNNING false/g) || []).length, 3);
   assert.match(script, /previous run is still active/);
 });
 
