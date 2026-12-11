@@ -620,9 +620,14 @@ async function loadWorkspace() {
         const option = document.createElement("option"); option.value = router.id;
         option.textContent = `${router.name || "MikroTik"} · ${site?.name || "Hotspot"}`; pairRouterSelect.append(option);
       });
+      const configButton = document.createElement("button");
+      configButton.type = "button";
+      configButton.className = "secondary";
+      configButton.textContent = "MikroTik details · Taarifa za MikroTik";
+      configButton.setAttribute("aria-expanded", "false");
       const pairButton = document.createElement("button");
       pairButton.type = "button";
-      pairButton.className = "secondary";
+      pairButton.className = "primary";
       pairButton.textContent = "Connect MikroTik · Unganisha MikroTik";
       pairButton.disabled = pairRouterSelect.options.length < 2;
       const setupPanel = document.createElement("div");
@@ -637,17 +642,20 @@ async function loadWorkspace() {
         <label>LAN interface / bridge<input name="lan_interface" value="bridge" maxlength="32" required></label>
         <label>Hotspot interface<input name="hotspot_interface" value="bridge" maxlength="32" required></label>
         <p class="muted small">Usiweke password ya router hapa. Mfumo hautabadilisha LAN, DHCP, Wi-Fi au NAT yako iliyopo; taarifa hizi hutumika kuthibitisha router na interfaces kabla ya kutoa command.</p>`;
+      configButton.addEventListener("click", () => {
+        const opening = setupPanel.classList.contains("hidden");
+        if (opening) {
+          setupPanel.classList.remove("hidden");
+          if (!routerConfigForm.isConnected) setupPanel.replaceChildren(routerConfigForm);
+        } else {
+          setupPanel.classList.add("hidden");
+        }
+        configButton.setAttribute("aria-expanded", String(opening));
+      });
       pairButton.addEventListener("click", async () => {
         if (!pairRouterSelect.value) {
           setupPanel.classList.remove("hidden");
-          setupPanel.textContent = "Choose the MikroTik router you want to connect first.";
-          return;
-        }
-        if (!pairButton.dataset.configReady) {
-          setupPanel.classList.remove("hidden");
-          setupPanel.replaceChildren(routerConfigForm);
-          pairButton.dataset.configReady = "true";
-          pairButton.textContent = "Generate short connection command";
+          setupPanel.textContent = "Chagua MikroTik unayotaka kuunganisha kwanza.";
           return;
         }
         const routerConfig = Object.fromEntries(Array.from(routerConfigForm.querySelectorAll("input")).map((field) => [field.name, field.value]));
@@ -766,7 +774,7 @@ window.location.replace(portal.toString());
           pairButton.textContent = "Retry router pairing";
         } finally { pairButton.disabled = false; }
       });
-      card.append(pairRouterSelect, pairButton, setupPanel);
+      card.append(pairRouterSelect, configButton, setupPanel, pairButton);
     }
 
     const button = document.createElement("button");
