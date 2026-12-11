@@ -59,7 +59,7 @@ async function ensurePinnedCache(){
  /* One-time compatibility refresh for older cached app shells. */
  const previous=keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE_NAME);
  const priorSelection=selected&&keys.includes(selected)?selected:newestCache(previous);
- if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===24){
+ if(priorSelection&&cacheVersion(priorSelection)<=FORCE_UPDATE_FROM_VERSION&&cacheVersion(CACHE_NAME)===25){
   await writePinnedCache(CACHE_NAME);
   forcedCompatibilityUpdate=true;
   return CACHE_NAME;
