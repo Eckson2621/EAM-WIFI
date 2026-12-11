@@ -662,7 +662,7 @@ async function loadWorkspace() {
         try {
           const pairing = await api("/api/router/pair", {
             method: "POST",
-            body: JSON.stringify({ device_id: pairRouterSelect.value, router_config: routerConfig })
+            body: JSON.stringify({ device_id: pairRouterSelect.value, router_config: routerConfig, ...routerConfig })
           });
           if (!pairing.installer_command) throw new Error("The one-command installer was not returned.");
           const setupScript = pairing.installer_command;
