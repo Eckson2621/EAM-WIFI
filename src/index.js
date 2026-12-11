@@ -370,13 +370,24 @@ async function handleApi(request, env) {
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
     const organizationId = String(input.organization_id || "");
     const deviceId = String(input.device_id || "");
-    const routerConfig = input.router_config && typeof input.router_config === "object" ? input.router_config : {};
-    const safeInterface = (value) => /^[A-Za-z0-9_.-]{1,32}$/.test(String(value || ""));
+    const nestedRouterConfig = input.router_config && typeof input.router_config === "object" && !Array.isArray(input.router_config)
+      ? input.router_config
+      : (input.routerConfig && typeof input.routerConfig === "object" && !Array.isArray(input.routerConfig) ? input.routerConfig : {});
+    // Accept both nested and flat field names so older cached dashboards cannot
+    // accidentally submit an empty router_config object.
+    const routerConfig = {
+      model: nestedRouterConfig.model ?? input.model ?? input.router_model,
+      routeros_version: nestedRouterConfig.routeros_version ?? nestedRouterConfig.router_os_version ?? input.routeros_version ?? input.router_os_version,
+      wan_interface: nestedRouterConfig.wan_interface ?? nestedRouterConfig.wan ?? input.wan_interface ?? input.wan,
+      lan_interface: nestedRouterConfig.lan_interface ?? nestedRouterConfig.lan ?? input.lan_interface ?? input.lan,
+      hotspot_interface: nestedRouterConfig.hotspot_interface ?? nestedRouterConfig.hotspot ?? input.hotspot_interface ?? input.hotspot
+    };
+    const safeInterface = (value) => /^[A-Za-z0-9_.-]{1,32}$/.test(String(value || "").trim());
     const routerModel = String(routerConfig.model || "").trim().slice(0, 80);
     const routerOsVersion = String(routerConfig.routeros_version || "").trim().slice(0, 30);
-    const wanInterface = String(routerConfig.wan_interface || "");
-    const lanInterface = String(routerConfig.lan_interface || "");
-    const hotspotInterface = String(routerConfig.hotspot_interface || "");
+    const wanInterface = String(routerConfig.wan_interface || "").trim();
+    const lanInterface = String(routerConfig.lan_interface || "").trim();
+    const hotspotInterface = String(routerConfig.hotspot_interface || "").trim();
     if (!routerModel || !routerOsVersion || !safeInterface(wanInterface) || !safeInterface(lanInterface) || !safeInterface(hotspotInterface)) {
       return json({ error: "Complete router model, RouterOS version, WAN, LAN and Hotspot interface details are required." }, 400);
     }
