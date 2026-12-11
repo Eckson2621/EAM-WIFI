@@ -306,11 +306,11 @@
     });
   }
 
-  async function start(user, userMemberships) {
+  async function start(user, userMemberships, platformAdmin = false) {
     if (currentUser && user && currentUser.id !== user.id) await stopRealtime();
     currentUser = user;
     memberships = Array.isArray(userMemberships) ? userMemberships : [];
-    const isAdmin = (user.email || "").toLowerCase() === "mwalimueckson2104@gmail.com";
+    const isAdmin = platformAdmin === true;
     $("chat-panel").classList.toggle("hidden", !isAdmin && !memberships.some(m => m.status === "active"));
     if ($("chat-panel").classList.contains("hidden")) { await stopRealtime(); return; }
     initializeControls(isAdmin);
