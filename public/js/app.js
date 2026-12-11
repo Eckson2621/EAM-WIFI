@@ -671,7 +671,7 @@ async function loadWorkspace() {
             catch { command.focus(); command.select(); copy.textContent = "Code selected — copy it"; }
           });
           const details = document.createElement("p");
-          details.textContent = "Connect OLAX MT30 LAN to MikroTik ether1 and make sure the OLAX SIM has an active data bundle. Paste this one short command in WebFig → Terminal. It configures WAN DHCP/NAT, then downloads the private agent over HTTPS and installs the 15-second heartbeat automatically. Existing LAN, DHCP, Hotspot, customer accounts and TP-Link settings are preserved. No MikroTik admin password or WinBox access is sent to EAM-WIFI. Keep this installer private. If OLAX itself has no mobile internet, the router cannot reach the installer download.";
+          details.textContent = "Connect OLAX MT30 LAN to MikroTik ether1 and make sure the OLAX SIM has an active data bundle. Paste this one short command in WebFig → Terminal. It configures WAN DHCP/NAT, then downloads the private agent over HTTPS and installs the 15-second heartbeat automatically. Existing LAN, DHCP, Hotspot, customer accounts and TP-Link settings are preserved; the installer preserves existing DNS servers too. No MikroTik admin password or WinBox access is sent to EAM-WIFI. Keep this installer private. If OLAX itself has no mobile internet, the router cannot reach the installer download.";
           const verifyTitle = document.createElement("strong");
           verifyTitle.textContent = "STEP 2 — Verify that MikroTik is talking to EAM-WIFI";
           const verifyText = document.createElement("p");
