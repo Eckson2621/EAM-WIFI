@@ -26,6 +26,7 @@ test("MikroTik agent prevents overlapping scheduler runs and releases its lock o
 
 test("owner pairing UI presents one minimal copy-once MikroTik installer", async () => {
   const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(app, /const setupScript = pairing\.installer_command/);
   assert.match(app, /Copy installation command/);
   assert.match(app, /paste it once in MikroTik Terminal/);
@@ -42,6 +43,10 @@ test("owner pairing UI presents one minimal copy-once MikroTik installer", async
   assert.doesNotMatch(app, /value="7\.20\.8"/);
   assert.doesNotMatch(app, /value="ether1"/);
   assert.doesNotMatch(app, /value="bridge"/);
+  assert.doesNotMatch(html, /name="router_model"[^>]*value=/);
+  assert.match(html, /name="router_model" required/);
+  assert.match(html, /name="router_vendor" required[\\s\\S]*?Chagua aina ya router/);
+  assert.match(html, /name="integration_type" required[\\s\\S]*?Chagua aina ya muunganisho/);
   assert.match(app, /mikro\.eckson\.workers\.dev/);
   assert.match(app, /const advanced = document\.createElement\("details"\)/);
   assert.doesNotMatch(app, /Copy verification commands/);
