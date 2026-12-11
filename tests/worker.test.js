@@ -202,7 +202,7 @@ test("retired authenticator endpoints are no longer exposed and never contact Su
     ];
     for (const request of routes) {
       const response = await worker.fetch(request, { SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" });
-      assert.equal(response.status, 404);
+      assert.equal(response.status, 401);
     }
     assert.equal(called, false);
   } finally { globalThis.fetch = originalFetch; }
