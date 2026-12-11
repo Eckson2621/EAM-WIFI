@@ -16,18 +16,6 @@
 })();
 const $ = (id) => document.getElementById(id);
 let mode = "signin";
-const PLATFORM_ADMIN_EMAIL = "mwalimueckson2104@gmail.com";
-let pendingMfa = null;
-
-function jwtAssuranceLevel(token) {
-  try {
-    const part = String(token || "").split(".")[1];
-    if (!part) return "";
-    const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(normalized)).aal || "";
-  } catch { return ""; }
-}
-
 const EAM_ACTIVITY_ENDPOINT="https://pzgnnjwmwylkmikcxwmf.supabase.co/functions/v1/feedback-center";
 const EAM_ACTIVITY_KEY="sb_publishable_1jZy2d-qVJOiCZvHoB6-ow_AytoxBA2";
 async function reportEamActivity(eventType,accessToken){
@@ -446,17 +434,6 @@ function startRouterPaymentRefresh() {
 }
 async function loadWorkspace() {
   const user = await api("/api/auth/user");
-  const isPlatformAdmin = (user.email || "").toLowerCase() === PLATFORM_ADMIN_EMAIL;
-  if (isPlatformAdmin && jwtAssuranceLevel(session?.access_token) !== "aal2") {
-    saveSession(null);
-    $("platform-admin").classList.add("hidden");
-    $("dashboard").classList.add("hidden");
-    $("business-onboarding").classList.add("hidden");
-    $("auth-panel").classList.remove("hidden");
-    $("mfa-panel")?.classList.add("hidden");
-    showMessage("Authenticator verification is required for Super Admin. Sign in again and enter your six-digit code.");
-    return;
-  }
   const memberships = await api("/api/organizations");
   startRouterPaymentRefresh();
   if (window.EAMChat) await window.EAMChat.start(user, memberships);
@@ -1431,25 +1408,6 @@ $("auth-form").addEventListener("submit", async (event) => {
       showMessage("Account created. If email confirmation is enabled, confirm your email, then sign in to complete business and router registration.", false);
       return;
     }
-    if (mode === "signin" && (result.user?.email || "").toLowerCase() === PLATFORM_ADMIN_EMAIL) {
-      const authHeaders = { authorization: `Bearer ${result.access_token}` };
-      const factors = await api("/api/auth/mfa/factors", { headers: authHeaders });
-      const totp = (Array.isArray(factors.totp) ? factors.totp : []).find((factor) => factor.status === "verified");
-      if (!totp?.id) {
-        throw new Error("Super Admin Authenticator is not enrolled or verified. Access is blocked; contact support to restore the factor safely.");
-      }
-      const challenge = await api(`/api/auth/mfa/factors/${encodeURIComponent(totp.id)}/challenge`, {
-        method: "POST", headers: authHeaders, body: "{}"
-      });
-      if (!challenge?.id) throw new Error("Could not start Authenticator verification. Try again.");
-      pendingMfa = { session: result, factorId: totp.id, challengeId: challenge.id };
-      $("auth-form").classList.add("hidden");
-      $("mfa-panel").classList.remove("hidden");
-      $("mfa-code").value = "";
-      $("mfa-code").focus();
-      $("mfa-message").textContent = "Open your Authenticator app and enter the current six-digit code.";
-      return;
-    }
     saveSession(result);
     void reportEamActivity(mode === "signin" ? "login" : "register", result.access_token);
     if (mode === "signin") void reportEamActivity("register", result.access_token);
@@ -1461,45 +1419,6 @@ $("auth-form").addEventListener("submit", async (event) => {
   }
 });
 
-
-$("mfa-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = $("mfa-verify");
-  if (!pendingMfa) { $("mfa-message").textContent = "Start sign-in again to request a fresh code."; return; }
-  const code = $("mfa-code").value.replace(/\s/g, "");
-  if (!/^\d{6}$/.test(code)) { $("mfa-message").textContent = "Enter all six digits from your Authenticator."; return; }
-  button.disabled = true;
-  $("mfa-message").textContent = "Verifying Authenticator code…";
-  try {
-    const result = await api(`/api/auth/mfa/factors/${encodeURIComponent(pendingMfa.factorId)}/verify`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${pendingMfa.session.access_token}` },
-      body: JSON.stringify({ challenge_id: pendingMfa.challengeId, code })
-    });
-    if (!result.access_token || jwtAssuranceLevel(result.access_token) !== "aal2") {
-      throw new Error("Authenticator verification did not produce a secure AAL2 session. Access remains blocked.");
-    }
-    pendingMfa = null;
-    $("mfa-panel").classList.add("hidden");
-    saveSession(result);
-    void reportEamActivity("login", result.access_token);
-    await loadWorkspace();
-  } catch (error) {
-    $("mfa-message").textContent = error.message;
-    $("mfa-code").select();
-  } finally { button.disabled = false; }
-});
-$("mfa-cancel").addEventListener("click", async () => {
-  const token = pendingMfa?.session?.access_token;
-  pendingMfa = null;
-  $("mfa-panel").classList.add("hidden");
-  $("auth-form").classList.remove("hidden");
-  $("mfa-code").value = "";
-  if (token) {
-    try { await api("/api/auth/logout", { method: "POST", headers: { authorization: `Bearer ${token}` } }); } catch {}
-  }
-  showMessage("Sign-in cancelled. Your Super Admin dashboard remains locked.");
-});
 
 async function signOut() {
   if (routerPaymentRefreshTimer) { clearInterval(routerPaymentRefreshTimer); routerPaymentRefreshTimer = null; }
@@ -1515,9 +1434,6 @@ async function signOut() {
   $("dashboard").classList.add("hidden");
   $("platform-admin").classList.add("hidden");
   $("security-gate")?.classList.add("hidden");
-  $("mfa-panel")?.classList.add("hidden");
-  $("auth-form")?.classList.remove("hidden");
-  pendingMfa = null;
   $("auth-panel").classList.remove("hidden");
   $("password").value = "";
   showMessage("You have signed out.", false);
