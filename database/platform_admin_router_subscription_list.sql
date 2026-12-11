@@ -15,7 +15,15 @@ begin
   'connection_status',d.connection_status,'last_seen_at',d.last_seen_at,'created_at',d.created_at,
   'organization',jsonb_build_object('name',o.name,'contact_phone',o.contact_phone),
   'site',jsonb_build_object('name',hs.name,'slug',hs.slug),
-  'router_subscriptions',jsonb_build_object('status',rs.status,'expires_at',rs.expires_at,'monthly_price_tzs',rs.monthly_price_tzs)
+  'router_subscriptions',jsonb_build_object(
+    'status',rs.status,
+    'expires_at',rs.expires_at,
+    'monthly_price_tzs',rs.monthly_price_tzs,
+    'trial_started_at',rs.trial_started_at,
+    'trial_expires_at',rs.trial_expires_at,
+    'payment_method',rs.payment_method,
+    'payment_reference',rs.payment_reference
+  )
  ) order by d.created_at desc),'[]'::jsonb)
  into v_result
  from public.network_devices d
