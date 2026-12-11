@@ -1524,6 +1524,6 @@ async function loadRouterCompatibilityNotice() {
     $("platform-admin").classList.add("hidden");
     $("dashboard").classList.add("hidden");
     $("business-onboarding").classList.add("hidden");
-    $("auth-panel").classList.toggle("hidden", localStorage.getItem(GUIDE_KEY) !== "yes");
+    $("auth-panel").classList.remove("hidden");
   }
 })();
