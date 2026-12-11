@@ -36,7 +36,7 @@ test("owner pairing UI builds one-paste OLAX WAN bootstrap and keeps EAP passwor
   assert.match(app, /mikro\.eckson\.workers\.dev/);
   assert.doesNotMatch(app, /wifi\.eckson\.workers\.dev/);
   assert.match(app, /const advanced = document\.createElement\("details"\)/);
-  assert.match(app, /const setupScript = pairing\\.installer_command \\|\\| \\(networkBootstrap \\+/);
+  assert.ok(app.includes('const setupScript = pairing.installer_command || (networkBootstrap +'));
   assert.match(app, /TP-Link EAP110-Outdoor/);
   assert.match(app, /wifiPasswordInput\.value/);
   assert.match(app, /These fields are only a local checklist/);
