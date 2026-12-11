@@ -10,6 +10,8 @@ const migration = read("../database/chat_attachments_realtime.sql");
 
 test("chat subscribes to participant-scoped Postgres changes", () => {
   assert.match(chat, /@supabase\/supabase-js@2\.119\.2/);
+  assert.match(chat, /https:\/\/pzgnnjwmwylkmikcxwmf\.supabase\.co/);
+  assert.doesNotMatch(chat, /jvzjzmfnxytryzpylrqj|sb_publishable_Ajn7XOxAkv00DmrXOG-YDA__-b2FVt8/);
   assert.match(chat, /client\.realtime\.setAuth\(session\.access_token\)/);
   assert.match(chat, /table: "chat_messages", filter: "conversation_id=eq\."/);
   assert.match(chat, /realtimeStatus !== "SUBSCRIBED"/);
