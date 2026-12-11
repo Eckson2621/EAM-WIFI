@@ -16,7 +16,7 @@
   }
   :set EAM_WIFI_RUNNING true
   :local EAM_WIFI_TOKEN "__EAM_WIFI_TOKEN__"
-  :local EAM_WIFI_BASE "https://wifi.eckson.workers.dev"
+  :local EAM_WIFI_BASE "https://mikro.eckson.workers.dev"
   # RouterOS Fetch expects http-header-field as one comma-separated string, not an array.
   :local jsonHeaders ("Authorization: Bearer " . $EAM_WIFI_TOKEN . ",Content-Type: application/json")
   :local heartbeat
