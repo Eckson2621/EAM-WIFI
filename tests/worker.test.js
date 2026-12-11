@@ -209,7 +209,7 @@ test("retired authenticator endpoints are no longer exposed and never contact Su
 });
 
 test("platform admin authorization no longer requires an AAL2 Authenticator session", async () => {
-  const sql = await readFile(new URL("../supabase/migrations/20261211110000_disable_platform_admin_aal2.sql", import.meta.url), "utf8");
+  const sql = await readFile(new URL("../supabase/migrations/20261211075619_remove_platform_admin_aal2_requirement.sql", import.meta.url), "utf8");
   assert.doesNotMatch(sql, /auth\.jwt\(\)\s*->>\s*'aal'\s*=\s*'aal2'/i);
   assert.match(sql, /private\.platform_admins/);
   assert.match(sql, /is_active\s*=\s*true/i);
