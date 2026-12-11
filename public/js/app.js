@@ -629,15 +629,14 @@ async function loadWorkspace() {
       setupPanel.className = "form-note hidden";
       const routerConfigForm = document.createElement("div");
       routerConfigForm.className = "stack";
-      routerConfigForm.innerHTML = '
+      routerConfigForm.innerHTML = `
         <p><strong>MikroTik connection details · Taarifa za kuunganisha</strong></p>
         <label>Router model<input name="model" value="RB750Gr3 (hEX)" maxlength="80" required></label>
         <label>RouterOS version<input name="routeros_version" value="7.20.8" maxlength="30" required></label>
         <label>WAN interface<input name="wan_interface" value="ether1" maxlength="32" required></label>
         <label>LAN interface / bridge<input name="lan_interface" value="bridge" maxlength="32" required></label>
         <label>Hotspot interface<input name="hotspot_interface" value="bridge" maxlength="32" required></label>
-        <p class="muted small">Usiweke password ya router hapa. Mfumo hautabadilisha LAN, DHCP, Wi-Fi au NAT yako iliyopo; taarifa hizi hutumika kuthibitisha router na interfaces kabla ya kutoa command.</p>
-      ';
+        <p class="muted small">Usiweke password ya router hapa. Mfumo hautabadilisha LAN, DHCP, Wi-Fi au NAT yako iliyopo; taarifa hizi hutumika kuthibitisha router na interfaces kabla ya kutoa command.</p>`;
       pairButton.addEventListener("click", async () => {
         if (!pairRouterSelect.value) {
           setupPanel.classList.remove("hidden");
