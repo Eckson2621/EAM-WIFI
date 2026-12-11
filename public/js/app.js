@@ -1458,16 +1458,14 @@ async function loadRouterCompatibilityNotice() {
   let integrations = {};
   const staticOptions = {
     mikrotik: [
-      { id: "mikrotik_hotspot", label: "MikroTik Hotspot · pilot", notes: "RouterOS 7 agent; physical hardware acceptance tests are still required." },
-      { id: "routeros_api", label: "RouterOS API · not enabled", notes: "Direct API provisioning is not enabled." }
-    ],
-    other: [{ id: "manual", label: "Manual setup · no automatic voucher activation", notes: "Manual configuration only; no automated voucher activation." }]
+      { id: "mikrotik_hotspot", label: "MikroTik Hotspot · RouterOS 7 pilot", notes: "RouterOS 7 agent pairing; complete physical-device acceptance testing before live customer sales." }
+    ]
   };
   const update = () => {
     const vendor = vendorSelect.value;
     const profile = profiles.find((item) => item.vendor === vendor);
     if (integrationSelect) {
-      const configured = integrations[vendor]?.integrations || staticOptions[vendor] || staticOptions.other;
+      const configured = integrations[vendor]?.integrations || staticOptions[vendor] || [];
       const current = integrationSelect.value;
       integrationSelect.replaceChildren();
       configured.forEach((item) => {
@@ -1499,16 +1497,16 @@ async function loadRouterCompatibilityNotice() {
 (async function init() {
   // Always start in a clean signed-out state. A platform-admin panel must
   // never remain visible from a previous page/session render.
-  const guideCompleted = localStorage.getItem(GUIDE_KEY) === "yes";
-  $("welcome-guide").classList.toggle("hidden", guideCompleted);
-  $("open-help").classList.toggle("hidden", !guideCompleted);
-  $("auth-panel").classList.toggle("hidden", !guideCompleted);
+  // The guide is optional; email/password login is the first screen on every fresh install.
+  $("welcome-guide").classList.add("hidden");
+  $("open-help").classList.remove("hidden");
+  $("auth-panel").classList.remove("hidden");
   $("business-onboarding").classList.add("hidden");
   $("dashboard").classList.add("hidden");
   $("platform-admin").classList.add("hidden");
   $("chat-panel").classList.add("hidden");
   $("auth-message").textContent = "";
-  const savedSession = guideCompleted ? sessionStorage.getItem("eamwifi_session") : null;
+  const savedSession = sessionStorage.getItem("eamwifi_session");
   loadRouterCompatibilityNotice().catch(() => {});
   try {
     const health = await api("/api/health");
