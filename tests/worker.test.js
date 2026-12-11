@@ -215,11 +215,11 @@ test("platform admin authorization no longer requires an AAL2 Authenticator sess
   assert.match(sql, /is_active\s*=\s*true/i);
 });
 
-test("no-Authenticator release forces pinned v18 PWA shells to v19", async () => {
+test("no-Authenticator release forces pinned v19 PWA shells to v20", async () => {
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v19"/);
-  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=18/);
-  assert.match(sw, /cacheVersion\(CACHE_NAME\)===19/);
+  assert.match(sw, /CACHE_NAME="eam-wifi-pwa-shell-v20"/);
+  assert.match(sw, /FORCE_UPDATE_FROM_VERSION=19/);
+  assert.match(sw, /cacheVersion\(CACHE_NAME\)===20/);
 });
 
 test("business approval uses the free per-router billing path, not the legacy paid business subscription", async () => {
