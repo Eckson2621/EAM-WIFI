@@ -24,19 +24,16 @@ test("MikroTik agent prevents overlapping scheduler runs and releases its lock o
   assert.match(script, /previous run is still active/);
 });
 
-test("owner pairing UI builds one-paste OLAX WAN bootstrap and keeps EAP password local", async () => {
+test("owner pairing UI presents one minimal copy-once MikroTik installer", async () => {
   const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
-  assert.match(app, /const networkBootstrap = \[/);
-  assert.match(app, /ip dhcp-client add interface=ether1/);
-  assert.match(app, /EAM-WIFI WAN NAT/);
-  assert.match(app, /ip hotspot walled-garden add dst-host=/);
-  assert.match(app, /ip dns get servers/);
-  assert.match(app, /preserves existing DNS servers/);
-  assert.match(app, /Copy ONE MikroTik command/);
+  assert.match(app, /const setupScript = pairing\.installer_command/);
+  assert.match(app, /Copy installation command/);
+  assert.match(app, /paste it once in MikroTik Terminal/);
+  assert.match(app, /No token, Worker URL, router password or repeated settings need to be entered/);
   assert.match(app, /mikro\.eckson\.workers\.dev/);
-  assert.doesNotMatch(app, /wifi\.eckson\.workers\.dev/);
   assert.match(app, /const advanced = document\.createElement\("details"\)/);
-  assert.ok(app.includes('const setupScript = pairing.installer_command || (networkBootstrap +'));
+  assert.doesNotMatch(app, /Copy verification commands/);
+  assert.doesNotMatch(app, /STEP 2 — Verify that MikroTik/);
   assert.match(app, /TP-Link EAP110-Outdoor/);
   assert.match(app, /wifiPasswordInput\.value/);
   assert.match(app, /These fields are only a local checklist/);
