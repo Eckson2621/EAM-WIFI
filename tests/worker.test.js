@@ -315,6 +315,30 @@ test("public router adapter catalogue exposes MikroTik only", async () => {
   assert.deepEqual(body.integrations, {});
 });
 
+test("business registration rejects non-MikroTik vendors before database access", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/register-business", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer authenticated-test-session" },
+    body: JSON.stringify({ router_vendor: "huawei", integration_type: "radius" })
+  }), {});
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Only MikroTik/i);
+});
+
+test("additional router registration rejects non-MikroTik vendors before database access", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/routers", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer authenticated-test-session" },
+    body: JSON.stringify({
+      organization_id: "00000000-0000-0000-0000-000000000001",
+      router_vendor: "tp_link",
+      integration_type: "omada_controller"
+    })
+  }), {});
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Only MikroTik/i);
+});
+
 test("router integration validation requires an authenticated business session", async () => {
   const response = await worker.fetch(new Request("https://example.test/api/router/integration/validate", {
     method: "POST", headers: { "content-type": "application/json" },
