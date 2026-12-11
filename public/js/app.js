@@ -689,7 +689,7 @@ async function loadWorkspace() {
           });
           const note = document.createElement("p");
           note.className = "muted small";
-          note.textContent = "Command hii fupi inaunganisha agent ya EAM-WIFI pekee. Haitabadilisha mipangilio yako ya WAN, LAN, DHCP, Hotspot, NAT au TP-Link. Usimpe mtu command hii kwa sababu ina credential ya router.";
+          note.textContent = "Command hii fupi inaunganisha agent ya EAM-WIFI pekee. Copy and paste it once in MikroTik Terminal. Haitabadilisha mipangilio yako ya WAN, LAN, DHCP, Hotspot, NAT au TP-Link. Usimpe mtu command hii kwa sababu ina credential ya router.";
           const expiry = document.createElement("p");
           expiry.className = "muted small";
           expiry.textContent = "Private one-time command expires: " + new Date(pairing.expires_at).toLocaleString() + ".";
