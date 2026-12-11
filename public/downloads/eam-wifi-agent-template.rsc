@@ -4,10 +4,7 @@
 # The credential is stored in RouterOS script source and survives router reboot.
 # Designed for RouterOS 7.13+; use alphanumeric-only variable names for RouterOS parser compatibility.
 
-/system script remove [find where name="eam-wifi-agent"]
-/system scheduler remove [find where name="eam-wifi-agent"]
-
-/system script add name="eam-wifi-agent" policy=read,write,test,ftp,policy,password,sensitive source={
+/system script add name="eam-wifi-agent-staged" policy=read,write,test,ftp,policy,password,sensitive source={
   # Prevent overlapping 15-second scheduler runs from applying the same event twice.
   :global EAMWIFIRUNNING
   :if ($EAMWIFIRUNNING = true) do={
@@ -153,6 +150,14 @@
   :set EAMWIFIRUNNING false
 }
 
-/system scheduler add name="eam-wifi-agent" interval=15s start-time=startup on-event="/system script run eam-wifi-agent" policy=read,write,test,ftp,policy,password,sensitive
+# Stage the new scheduler while disabled. Keep the previous agent untouched until
+# both staged objects exist; only then switch the names to the live agent.
+/system scheduler add name="eam-wifi-agent-staged" interval=15s start-time=startup on-event="/system script run eam-wifi-agent-staged" disabled=yes policy=read,write,test,ftp,policy,password,sensitive
+:if ([:len [/system script find where name="eam-wifi-agent-staged"]] = 0) do={ :error "EAM-WIFI: staged script missing; previous agent kept" }
+:if ([:len [/system scheduler find where name="eam-wifi-agent-staged"]] = 0) do={ :error "EAM-WIFI: staged scheduler missing; previous agent kept" }
+/system scheduler remove [find where name="eam-wifi-agent"]
+/system script remove [find where name="eam-wifi-agent"]
+/system script set [find where name="eam-wifi-agent-staged"] name="eam-wifi-agent"
+/system scheduler set [find where name="eam-wifi-agent-staged"] name="eam-wifi-agent" on-event="/system script run eam-wifi-agent" disabled=no
 /system script run eam-wifi-agent
 :log info "EAM-WIFI connector installed. Check Log for heartbeat and event status."
