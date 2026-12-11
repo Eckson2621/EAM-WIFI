@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b33">
   <title>EAM-WIFI | Hotspot Management</title>
   <link rel="stylesheet" href="/css/style.css?v=20261125-01">
-  <script src="/js/app.js?v=20261211-03" defer></script>
+  <script src="/js/app.js?v=20261211-04" defer></script>
   <script src="/js/language.js?v=20261125-02" defer></script>
   <script src="/js/chat.js?v=20261211-03" defer></script>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -31,7 +31,7 @@
       <p class="muted">Manage hotspot organizations, packages and customer access securely.</p>
     </section>
 
-    <section id="welcome-guide" class="panel guide-panel">
+    <section id="welcome-guide" class="panel guide-panel hidden">
       <p class="eyebrow">HELP CENTRE · KITUO CHA MSAADA</p>
       <h2>Welcome to EAM-WIFI · Karibu EAM-WIFI</h2>
       <p class="muted">Quick instructions for the main features. / Maelekezo mafupi ya vipengele muhimu.</p>
@@ -64,7 +64,7 @@
       <div class="guide-actions"><button id="guide-confirm" class="primary" type="button" disabled>I understand, continue · Nimeelewa, endelea</button><button id="guide-skip" class="secondary" type="button">Skip for now · Ruka kwa sasa</button></div>
       <p class="muted small">You can reopen this guide later from “Help / Msaada” at the top of the page.</p>
     </section>
-    <section id="auth-panel" class="panel hidden">
+    <section id="auth-panel" class="panel">
       <div class="tabs">
         <button id="login-tab" class="tab active" type="button">Sign in</button>
         <button id="signup-tab" class="tab" type="button">Create account</button>
@@ -106,23 +106,16 @@
         <label>Router display name<input name="router_name" required placeholder="e.g. Main Router"></label>
         <label>Router brand
           <select name="router_vendor" required>
-            <option value="mikrotik">MikroTik · pilot (hardware testing required)</option>
-            <option value="ubiquiti">Ubiquiti · connector coming later</option>
-            <option value="tp_link">TP-Link · connector coming later</option>
-            <option value="huawei">Huawei · connector coming later</option>
-            <option value="other">Other · connector to be confirmed</option>
+            <option value="mikrotik" selected>MikroTik RouterOS 7 · pilot setup</option>
           </select>
         </label>
         <label>Router model<input name="router_model" value="RB750Gr3 (hEX)" placeholder="MikroTik RB750Gr3 (hEX)"></label>
         <label>Integration type
           <select name="integration_type" required>
-            <option value="mikrotik_hotspot">MikroTik Hotspot · pilot</option>
-            <option value="routeros_api">RouterOS API · not enabled yet</option>
-            <option value="manual">Manual setup · no automatic voucher activation</option>
-            <option value="other">Other · to be confirmed</option>
+            <option value="mikrotik_hotspot" selected>MikroTik Hotspot · RouterOS 7</option>
           </select>
         </label>
-        <p class="muted small full-span">EAM-WIFI is designed for multiple router families. MikroTik is currently a pilot connector; other integrations are being prepared and must pass model-specific tests before automatic voucher activation is enabled.</p>
+        <p class="muted small full-span">EAM-WIFI currently supports MikroTik RouterOS only. Register your MikroTik hEX RB750Gr3 as the Hotspot gateway. Other router brands are not available in this version.</p>
         <p id="router-compatibility-status" class="muted small full-span" role="status">Checking router integration readiness…</p>
         <label>Router LAN IP (optional)<input name="management_address" placeholder="e.g. 192.168.88.1"></label>
         <label>Router API port (optional)<input name="api_port" type="number" min="1" max="65535" placeholder="8729"></label>

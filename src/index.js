@@ -1,5 +1,5 @@
 import { listRouterAdapters, listRouterVendorProfiles } from "./router-adapters.js";
-import { listVendorIntegrationOptions, validateRouterIntegrationConfig } from "./router-adapter-contract.js";
+import { validateRouterIntegrationConfig } from "./router-adapter-contract.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
@@ -92,7 +92,7 @@ async function handleApi(request, env) {
   const path = url.pathname;
 
   if (request.method === "GET" && path === "/api/router-adapters") {
-    return json({ adapters: listRouterAdapters(), vendors: listRouterVendorProfiles(), integrations: { ubiquiti: listVendorIntegrationOptions("ubiquiti"), tp_link: listVendorIntegrationOptions("tp_link"), huawei: listVendorIntegrationOptions("huawei") } });
+    return json({ adapters: listRouterAdapters(), vendors: listRouterVendorProfiles(), integrations: {} });
   }
 
   if (path === "/api/router/integration/validate" && request.method === "POST") {
@@ -101,6 +101,9 @@ async function handleApi(request, env) {
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
     const vendor = String(input.vendor || "").toLowerCase();
     const integrationId = String(input.integration_id || "");
+    if (vendor !== "mikrotik" || integrationId !== "mikrotik_hotspot") {
+      return json({ ok: false, errors: ["Only MikroTik RouterOS Hotspot is supported."], saved: false }, 400);
+    }
     const config = input.config && typeof input.config === "object" && !Array.isArray(input.config) ? input.config : {};
     const result = validateRouterIntegrationConfig(vendor, integrationId, config);
     // Validation only: credentials are never persisted, logged, or echoed by this endpoint.
@@ -122,6 +125,11 @@ async function handleApi(request, env) {
     if (!token) return json({ error: "Authentication required." }, 401);
     let input;
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    const routerVendor = String(input.router_vendor || "mikrotik").toLowerCase();
+    const integrationType = String(input.integration_type || "mikrotik_hotspot");
+    if (routerVendor !== "mikrotik" || integrationType !== "mikrotik_hotspot") {
+      return json({ error: "Only MikroTik RouterOS Hotspot is supported." }, 400);
+    }
     const params = {
       p_owner_name: input.owner_name,
       p_business_name: input.business_name,
@@ -132,9 +140,9 @@ async function handleApi(request, env) {
       p_site_name: input.site_name,
       p_site_address: input.site_address || null,
       p_router_name: input.router_name,
-      p_router_vendor: input.router_vendor,
+      p_router_vendor: routerVendor,
       p_router_model: input.router_model || null,
-      p_integration_type: input.integration_type,
+      p_integration_type: integrationType,
       p_management_address: input.management_address || null,
       p_api_port: input.api_port ? Number(input.api_port) : null,
       p_payment_phone: input.payment_phone || input.contact_phone,
@@ -291,14 +299,19 @@ async function handleApi(request, env) {
     try { input = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
     const organizationId = String(input.organization_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "A valid organization_id is required." }, 400);
+    const routerVendor = String(input.router_vendor || "mikrotik").toLowerCase();
+    const integrationType = String(input.integration_type || "mikrotik_hotspot");
+    if (routerVendor !== "mikrotik" || integrationType !== "mikrotik_hotspot") {
+      return json({ error: "Only MikroTik RouterOS Hotspot is supported." }, 400);
+    }
     const payload = {
       p_organization_id: organizationId,
       p_site_name: String(input.site_name || "").trim(),
       p_site_address: String(input.site_address || "").trim() || null,
       p_router_name: String(input.router_name || "").trim(),
-      p_router_vendor: String(input.router_vendor || "mikrotik"),
+      p_router_vendor: routerVendor,
       p_router_model: String(input.router_model || "").trim() || null,
-      p_integration_type: String(input.integration_type || "mikrotik_hotspot")
+      p_integration_type: integrationType
     };
     const upstream = await supabaseFetch(env, "/rest/v1/rpc/create_additional_router", {
       method: "POST", body: JSON.stringify(payload)
