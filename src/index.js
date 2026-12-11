@@ -406,7 +406,7 @@ async function handleApi(request, env) {
       '/import file-name="eam-wifi-agent.rsc"',
       '/file remove [find where name="eam-wifi-agent.rsc"]',
       ':log info "EAM-WIFI one-paste installer completed; check router log for heartbeat."'
-    ].join("\\n");
+    ].join("\n");
     return json({ ok: true, expires_at: expiresAt, pairing, installer_command: installerCommand, installer_script: installerScript });
   }
 
