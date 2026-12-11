@@ -2,7 +2,7 @@
 # Router-initiated HTTPS only. Do not expose RouterOS API/Winbox to the public internet.
 # The authenticated owner dashboard inserts a one-time credential in the saved script.
 # The credential is stored in RouterOS script source and survives router reboot.
-# Designed for RouterOS 7.13+; test on a spare router before production.
+# Designed for RouterOS 7.13+; use alphanumeric-only variable names for RouterOS parser compatibility.
 
 /system script remove [find where name="eam-wifi-agent"]
 /system scheduler remove [find where name="eam-wifi-agent"]
