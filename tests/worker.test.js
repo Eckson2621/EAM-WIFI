@@ -304,44 +304,33 @@ test("signup fails closed when the breached-password service is unavailable", as
 });
 
 
-test("public router adapter catalogue exposes honest integration readiness without authentication", async () => {
+test("public router adapter catalogue exposes MikroTik only", async () => {
   const response = await worker.fetch(new Request("https://example.test/api/router-adapters"), {});
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.ok(Array.isArray(body.adapters));
-  assert.ok(Array.isArray(body.vendors));
-  assert.deepEqual(Object.keys(body.integrations).sort(), ["huawei", "tp_link", "ubiquiti"]);
-  assert.deepEqual(body.integrations.ubiquiti.integrations.map((item) => item.id), ["unifi_controller", "radius"]);
-  assert.deepEqual(body.integrations.tp_link.integrations.map((item) => item.id), ["omada_controller", "radius"]);
-  assert.deepEqual(body.integrations.huawei.integrations.map((item) => item.id), ["radius", "controller_api"]);
-  const mikrotik = body.adapters.find((item) => item.id === "mikrotik-routeros-agent");
-  const radius = body.adapters.find((item) => item.id === "radius");
-  const portal = body.adapters.find((item) => item.id === "external-portal");
-  assert.equal(mikrotik.status, "pilot");
-  assert.equal(radius.status, "planned");
-  assert.equal(portal.status, "limited");
-  assert.equal(body.vendors.find((item) => item.vendor === "tp_link").status, "planned");
-  assert.equal(body.vendors.find((item) => item.vendor === "other").status, "assessment_required");
-  assert.ok(!JSON.stringify(body).includes("do-not-return-this-radius-secret"));
+  assert.equal(body.adapters.length, 1);
+  assert.equal(body.adapters[0].id, "mikrotik-routeros-agent");
+  assert.equal(body.vendors.length, 1);
+  assert.equal(body.vendors[0].vendor, "mikrotik");
+  assert.deepEqual(body.integrations, {});
 });
-
 
 test("router integration validation requires an authenticated business session", async () => {
   const response = await worker.fetch(new Request("https://example.test/api/router/integration/validate", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ vendor: "huawei", integration_id: "radius", config: {} })
+    body: JSON.stringify({ vendor: "mikrotik", integration_id: "mikrotik_hotspot", config: {} })
   }), {});
   assert.equal(response.status, 401);
 });
 
-test("router integration validation checks config without echoing credentials or claiming it was saved", async () => {
-  const secret = "never-echo-this-radius-secret";
+test("router integration validation accepts MikroTik and never echoes credentials", async () => {
+  const secret = "never-echo-this-router-secret";
   const response = await worker.fetch(new Request("https://example.test/api/router/integration/validate", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer authenticated-test-session" },
     body: JSON.stringify({
-      vendor: "huawei", integration_id: "radius",
-      config: { radius_server: "10.0.0.10", radius_auth_port: 1812, radius_accounting_port: 1813, shared_secret: secret }
+      vendor: "mikrotik", integration_id: "mikrotik_hotspot",
+      config: { management_address: "192.168.88.1", api_port: 8729, password: secret }
     })
   }), {});
   assert.equal(response.status, 200);
@@ -351,6 +340,27 @@ test("router integration validation checks config without echoing credentials or
   assert.equal(JSON.stringify(body).includes(secret), false);
 });
 
+test("router integration validation rejects every non-MikroTik vendor", async () => {
+  const response = await worker.fetch(new Request("https://example.test/api/router/integration/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer authenticated-test-session" },
+    body: JSON.stringify({ vendor: "huawei", integration_id: "radius", config: {} })
+  }), {});
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.match(body.errors[0], /Only MikroTik/i);
+});
+
+test("EAM-WIFI login is visible immediately and router registration offers MikroTik only", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const app = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.match(html, /id="auth-panel" class="panel"/);
+  assert.match(html, /id="welcome-guide" class="panel guide-panel hidden"/);
+  assert.match(html, /value="mikrotik" selected/);
+  assert.doesNotMatch(html, /value="ubiquiti"|value="tp_link"|value="huawei"|value="other"/);
+  assert.match(app, /const savedSession = sessionStorage\.getItem\("eamwifi_session"\)/);
+  assert.doesNotMatch(app, /staticOptions\.other/);
+});
 
 test("one-router trial migration enforces one 14-day grant per business", async () => {
   const sql = await readFile(new URL("../supabase/migrations/20261208133000_one_router_14_day_trial.sql", import.meta.url), "utf8");
