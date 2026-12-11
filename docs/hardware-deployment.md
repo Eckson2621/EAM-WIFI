@@ -58,7 +58,7 @@ The MikroTik RouterOS agent is still marked **pilot**. The hEX has not yet been 
 
 - The MikroTik initiates outbound HTTPS to EAM-WIFI. No public inbound RouterOS API or Winbox port is required.
 - The Hotspot must already have working ISP/WAN, DNS, DHCP, NAT/firewall and a customer-facing Hotspot server before importing the agent.
-- Add `wifi.eckson.workers.dev` to the Hotspot walled garden.
+- Add `mikro.eckson.workers.dev` to the Hotspot walled garden.
 - Use `http-pap` for the external portal login form, or HTTPS login with a valid router certificate. A CHAP-only configuration will not accept the portal's plain username/password form.
 - Exclude Hotspot customer traffic from FastTrack where required so MikroTik simple-queue speed limits are actually enforced.
 - The dashboard's personalized installer contains a one-time router credential. Download it privately and never post it in chat, support messages, screenshots or GitHub.
