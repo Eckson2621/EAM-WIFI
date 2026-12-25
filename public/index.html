@@ -28,10 +28,15 @@
   <aside id="eam-dashboard-sidebar" class="eam-dashboard-sidebar" aria-label="Dashboard navigation">
     <div class="eam-side-brand"><strong>EAM WIFI</strong><small>Business dashboard</small></div>
     <nav>
-      <a href="#dashboard" data-eam-target="dashboard"><span>▦</span> Dashboard</a>
-      <a href="#olax-setup" data-eam-target="olax-setup"><span>⌁</span> Internet Setup</a>
-      <a href="#organizations" data-eam-target="organizations"><span>◫</span> Routers & Vocha</a>
+      <a href="#business-onboarding" data-eam-target="business-onboarding"><span>＋</span> Usajili wa biashara</a>
+      <a href="#organizations" data-eam-target="organizations" data-eam-action="router-register"><span>⌁</span> Usajili wa router</a>
+      <a href="#organizations" data-eam-target="organizations"><span>▣</span> Routers zangu</a>
       <a href="#packages" data-eam-target="packages"><span>▤</span> Vifurushi</a>
+      <a href="#packages" data-eam-target="packages"><span>▧</span> Vocha</a>
+      <a href="#organizations" data-eam-target="organizations"><span>◉</span> Wateja Online na Historia</a>
+      <a href="#platform-admin" data-eam-target="platform-admin"><span>▥</span> Takwimu na Graph</a>
+      <a href="#organizations" data-eam-target="organizations"><span>▦</span> Biashara zangu</a>
+      <a href="#organizations" data-eam-target="organizations" data-eam-action="voucher-requests"><span>✉</span> Maombi ya vocha</a>
       <a href="#platform-admin" data-eam-target="platform-admin"><span>⚙</span> Super Admin</a>
     </nav>
   </aside>
@@ -407,8 +412,19 @@
  };
  new MutationObserver(refresh).observe(document.querySelector('main.shell')||document.body,{subtree:true,attributes:true,attributeFilter:['class']});
  side.querySelectorAll('[data-eam-target]').forEach(link=>link.addEventListener('click',event=>{
-  event.preventDefault();const target=document.getElementById(link.dataset.eamTarget);
-  if(target&&!target.classList.contains('hidden'))target.scrollIntoView({behavior:'smooth',block:'start'});
+  event.preventDefault();
+  const target=document.getElementById(link.dataset.eamTarget);
+  if(link.dataset.eamAction==='router-register'){
+    const addRouter=document.querySelector('#organizations button');
+    if(addRouter){addRouter.click();addRouter.scrollIntoView({behavior:'smooth',block:'center'});}
+    else if(target&&!target.classList.contains('hidden'))target.scrollIntoView({behavior:'smooth',block:'start'});
+  }else if(link.dataset.eamAction==='voucher-requests'){
+    const requests=document.querySelector('#organizations .package-manager');
+    if(requests)requests.scrollIntoView({behavior:'smooth',block:'start'});
+    else if(target&&!target.classList.contains('hidden'))target.scrollIntoView({behavior:'smooth',block:'start'});
+  }else if(target&&!target.classList.contains('hidden')){
+    target.scrollIntoView({behavior:'smooth',block:'start'});
+  }
   side.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a===link));
  }));
  refresh();
