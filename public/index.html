@@ -407,7 +407,7 @@
  if(!side)return;
  const panels=['dashboard','platform-admin','business-onboarding','auth-panel','welcome-guide'];
  const refresh=()=>{
-  const active=['dashboard','platform-admin'].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden')});
+  const active=['dashboard','platform-admin','business-onboarding'].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden')});
   document.body.classList.toggle('has-eam-sidebar',active);
  };
  new MutationObserver(refresh).observe(document.querySelector('main.shell')||document.body,{subtree:true,attributes:true,attributeFilter:['class']});
