@@ -212,3 +212,26 @@ html[data-theme="dark"] .chat-attachment-picker{background:var(--surface-2);colo
 .guide-fold-content { padding: 0 12px 12px; }
 .support-fold .support-compose { padding: 0 12px 12px; }
 .router-advanced-setup { margin-top: 12px; }
+
+
+/* Muhibu / EAM-WIFI dashboard navigation rail; existing business operations remain unchanged */
+.eam-dashboard-sidebar{display:none}
+body.has-eam-sidebar .eam-dashboard-sidebar{display:flex;position:fixed;z-index:18;left:0;top:0;bottom:0;width:246px;padding:25px 15px;background:#10251f;color:#e9f5ed;flex-direction:column;border-right:1px solid #29473b;overflow:auto}
+.eam-side-brand{padding:5px 9px 20px;border-bottom:1px solid #29473b;margin-bottom:17px}
+.eam-side-brand strong{display:block;font-size:20px;letter-spacing:.5px}
+.eam-side-brand small{display:block;color:#a9c4b3;margin-top:5px;font-size:11px}
+.eam-dashboard-sidebar nav{display:grid;gap:6px}
+.eam-dashboard-sidebar nav a{display:flex;align-items:center;gap:11px;min-height:45px;padding:11px 12px;border-radius:10px;text-decoration:none;color:#d7e8dc;font-size:13px;font-weight:650}
+.eam-dashboard-sidebar nav a span{width:18px;text-align:center;color:#a9c4b3}
+.eam-dashboard-sidebar nav a:hover,.eam-dashboard-sidebar nav a.active{background:#244738;color:#fff}
+body.has-eam-sidebar .topbar{margin-left:246px}
+body.has-eam-sidebar .shell{margin-left:246px;max-width:none;padding:26px clamp(18px,3vw,38px)}
+body.has-eam-sidebar>footer{margin-left:246px}
+@media(max-width:760px){
+ body.has-eam-sidebar .eam-dashboard-sidebar{position:sticky;top:0;left:auto;bottom:auto;width:100%;height:auto;padding:9px 10px;display:block}
+ .eam-side-brand{display:none}
+ .eam-dashboard-sidebar nav{display:flex;overflow-x:auto;gap:5px}
+ .eam-dashboard-sidebar nav a{white-space:nowrap;flex:0 0 auto;min-height:42px;padding:9px 11px}
+ body.has-eam-sidebar .topbar,body.has-eam-sidebar .shell,body.has-eam-sidebar>footer{margin-left:0}
+ body.has-eam-sidebar .shell{padding:16px 12px}
+}
