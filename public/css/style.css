@@ -256,3 +256,33 @@ body.has-eam-sidebar>footer{margin-left:252px!important}
  body.has-eam-sidebar .topbar,body.has-eam-sidebar .shell,body.has-eam-sidebar>footer{margin-left:205px!important}
  body.has-eam-sidebar .shell{padding:14px 10px!important}
 }
+
+
+/* Full-viewport Muhibu workspace: use all available screen space beside the left menu. */
+html,body{width:100%;min-width:0;min-height:100%;margin:0}
+body{min-height:100dvh;overflow-x:hidden}
+body.has-eam-sidebar .topbar{width:calc(100% - 252px)!important;max-width:none!important;padding-left:clamp(14px,2vw,30px)!important;padding-right:clamp(14px,2vw,30px)!important}
+body.has-eam-sidebar .shell{width:calc(100% - 252px)!important;max-width:none!important;min-height:calc(100dvh - 68px);margin:0 0 0 252px!important;padding:clamp(16px,2vw,30px)!important}
+body.has-eam-sidebar .shell>.panel,
+body.has-eam-sidebar .shell>section.panel,
+body.has-eam-sidebar #dashboard,
+body.has-eam-sidebar #business-onboarding,
+body.has-eam-sidebar #platform-admin{width:100%!important;max-width:none!important}
+body.has-eam-sidebar #organizations,
+body.has-eam-sidebar #packages{width:100%;max-width:none}
+body.has-eam-sidebar>footer{width:calc(100% - 252px);margin-left:252px!important}
+body.has-eam-sidebar .shell .stack{min-width:0}
+body.has-eam-sidebar .shell .item,
+body.has-eam-sidebar .shell .panel,
+body.has-eam-sidebar .shell section{min-width:0}
+@media(max-width:760px){
+ body.has-eam-sidebar .topbar{width:calc(100% - 205px)!important;padding:8px 10px!important;min-height:60px}
+ body.has-eam-sidebar .shell{width:calc(100% - 205px)!important;min-height:calc(100dvh - 60px);margin:0 0 0 205px!important;padding:12px 10px!important}
+ body.has-eam-sidebar>footer{width:calc(100% - 205px);margin-left:205px!important}
+ body.has-eam-sidebar .shell>.panel,
+ body.has-eam-sidebar .shell>section.panel{padding:clamp(10px,2vw,18px)!important;border-radius:12px}
+}
+@media(max-width:420px){
+ body.has-eam-sidebar .topbar{gap:6px}
+ body.has-eam-sidebar .shell{padding:8px 7px!important}
+}
