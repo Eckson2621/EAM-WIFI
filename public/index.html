@@ -24,6 +24,17 @@
     <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch colour theme">☀️ Light mode</button>
     <button id="open-help" class="help-trigger hidden" type="button">Help / Msaada</button>
   </header>
+
+  <aside id="eam-dashboard-sidebar" class="eam-dashboard-sidebar" aria-label="Dashboard navigation">
+    <div class="eam-side-brand"><strong>EAM WIFI</strong><small>Business dashboard</small></div>
+    <nav>
+      <a href="#dashboard" data-eam-target="dashboard"><span>▦</span> Dashboard</a>
+      <a href="#olax-setup" data-eam-target="olax-setup"><span>⌁</span> Internet Setup</a>
+      <a href="#organizations" data-eam-target="organizations"><span>◫</span> Routers & Vocha</a>
+      <a href="#packages" data-eam-target="packages"><span>▤</span> Vifurushi</a>
+      <a href="#platform-admin" data-eam-target="platform-admin"><span>⚙</span> Super Admin</a>
+    </nav>
+  </aside>
   <main class="shell">
     <section class="hero">
       <p class="eyebrow">EAM VENTURES</p>
@@ -382,6 +393,25 @@
  window.addEventListener("storage",event=>{
   if(event.key===approvedKey&&event.newValue&&!document.getElementById("eam-app-update-prompt"))location.reload();
  });
+})();
+</script>
+
+<script>
+(()=>{
+ const side=document.getElementById('eam-dashboard-sidebar');
+ if(!side)return;
+ const panels=['dashboard','platform-admin','business-onboarding','auth-panel','welcome-guide'];
+ const refresh=()=>{
+  const active=['dashboard','platform-admin'].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden')});
+  document.body.classList.toggle('has-eam-sidebar',active);
+ };
+ new MutationObserver(refresh).observe(document.querySelector('main.shell')||document.body,{subtree:true,attributes:true,attributeFilter:['class']});
+ side.querySelectorAll('[data-eam-target]').forEach(link=>link.addEventListener('click',event=>{
+  event.preventDefault();const target=document.getElementById(link.dataset.eamTarget);
+  if(target&&!target.classList.contains('hidden'))target.scrollIntoView({behavior:'smooth',block:'start'});
+  side.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a===link));
+ }));
+ refresh();
 })();
 </script>
 </body>
